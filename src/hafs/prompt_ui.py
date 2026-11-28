@@ -65,7 +65,7 @@ def build_slash_options(text: str, rt: Any = None) -> list[SlashOption]:
             desc = m.description if m is not None else ""
             tags: list[str] = []
             if name == active_mode:
-                tags.append("aktif")
+                tags.append("active")
             if m is not None and m.read_only:
                 tags.append("read-only")
             prefix = f"[{', '.join(tags)}] " if tags else ""
@@ -91,7 +91,7 @@ def build_slash_options(text: str, rt: Any = None) -> list[SlashOption]:
                 SlashOption(
                     command="/skills",
                     insert_text="/skills",
-                    description="Belum ada skill terpasang di spec/folder skills",
+                    description="No skills configured in spec or skills folder",
                     submit_on_enter=True,
                 )
             ]
@@ -119,13 +119,13 @@ def build_slash_options(text: str, rt: Any = None) -> list[SlashOption]:
             SlashOption(
                 command="/skill load",
                 insert_text="/skill load ",
-                description="Muat instruksi skill (SKILL.md) ke context",
+                description="Load skill (SKILL.md) instructions into context",
                 submit_on_enter=False,
             ),
             SlashOption(
                 command="/skills",
                 insert_text="/skills",
-                description="Lihat daftar semua skill yang terpasang",
+                description="List all registered skills",
                 submit_on_enter=True,
             ),
         ]
@@ -135,91 +135,91 @@ def build_slash_options(text: str, rt: Any = None) -> list[SlashOption]:
         return []
 
     def _mode_tag(name: str) -> str:
-        return " [aktif]" if active_mode == name else ""
+        return " [active]" if active_mode == name else ""
 
     catalog: list[SlashOption] = [
         SlashOption(
             command="/plan",
             insert_text="/plan",
-            description=f"Mode PLAN [read-only]: analisis & susun rencana tanpa ubah file{_mode_tag('plan')}",
+            description=f"PLAN mode [read-only]: analyze & plan without modifying files{_mode_tag('plan')}",
             submit_on_enter=True,
         ),
         SlashOption(
             command="/build",
             insert_text="/build",
-            description=f"Mode BUILD: implementasi kode, edit file & sandbox test{_mode_tag('build')}",
+            description=f"BUILD mode: implement code, edit files & sandbox test{_mode_tag('build')}",
             submit_on_enter=True,
         ),
         SlashOption(
             command="/orkes",
             insert_text="/orkes",
-            description=f"Mode ORKES: orkestrator & delegasi subtugas ke sub-agent{_mode_tag('orkes')}",
+            description=f"ORKES mode: orchestrate subtasks & delegate to sub-agents{_mode_tag('orkes')}",
             submit_on_enter=True,
         ),
         SlashOption(
             command="/mode",
             insert_text="/mode ",
-            description="Pilih/ganti mode aktif (termasuk mode kustom)",
+            description="Select/switch active mode (including custom modes)",
             submit_on_enter=False,
         ),
         SlashOption(
             command="/modes",
             insert_text="/modes",
-            description="Tampilkan semua mode aktif, bawaan & kustom",
+            description="List all built-in & custom modes with status",
             submit_on_enter=True,
         ),
         SlashOption(
             command="/tools",
             insert_text="/tools",
-            description="Lihat daftar tool yang diizinkan pada mode saat ini",
+            description="List tools allowed in the current mode",
             submit_on_enter=True,
         ),
         SlashOption(
             command="/skills",
             insert_text="/skills",
-            description="Lihat daftar skill (SKILL.md) yang terpasang",
+            description="List registered skills (SKILL.md)",
             submit_on_enter=True,
         ),
         SlashOption(
             command="/skill",
             insert_text="/skill load ",
-            description="Muat instruksi skill tertentu ke context percakapan",
+            description="Load a specific skill's instructions into context",
             submit_on_enter=False,
         ),
         SlashOption(
             command="/mcp",
             insert_text="/mcp",
-            description="Lihat status server MCP & daftar tool eksternal",
+            description="Inspect connected MCP servers & external tools",
             submit_on_enter=True,
         ),
         SlashOption(
             command="/subagent",
             insert_text="/subagent",
-            description="Lihat konfigurasi & batas delegasi sub-agent",
+            description="Show sub-agent delegation config & limits",
             submit_on_enter=True,
         ),
         SlashOption(
             command="/status",
             insert_text="/status",
-            description="Ringkasan harness, profil (dev/prod), model & token",
+            description="Show harness summary, profile (dev/prod), model & tokens",
             submit_on_enter=True,
         ),
         SlashOption(
             command="/clear",
             insert_text="/clear",
-            description="Bersihkan riwayat percakapan sesi saat ini",
+            description="Clear conversation history for this session",
             submit_on_enter=True,
         ),
         SlashOption(
             command="/help",
             insert_text="/help",
-            description="Tampilkan ringkasan semua fitur & perintah",
+            description="Show summary of all features & slash commands",
             submit_on_enter=True,
         ),
         SlashOption(
             command="/exit",
             insert_text="/exit",
-            description="Keluar dari sesi interaktif",
+            description="Exit interactive session",
             submit_on_enter=True,
         ),
     ]
@@ -429,7 +429,7 @@ def render_frame(
         window = opts[state.scroll_top : state.scroll_top + visible_limit]
 
         counter = f" ({state.selected + 1}/{len(opts)})" if len(opts) > visible_limit else ""
-        hint = _truncate(f"  ↑↓ pilih • Tab lengkapi • Enter jalankan • Esc tutup{counter}", cols - 1)
+        hint = _truncate(f"  ↑↓ select • Tab complete • Enter run • Esc close{counter}", cols - 1)
         parts.append(f"\n\r\x1b[2K\x1b[2m{hint}\x1b[0m")
 
         cmd_width = min(20, max(len(o.command) for o in opts) + 2)

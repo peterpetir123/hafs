@@ -151,7 +151,7 @@
   },
   "allOf": [
     {
-      "$comment": "prod (model berbayar) wajib punya budget cap keras; key hanya lewat key_ref, tidak pernah inline.",
+      "$comment": "prod (paid model) requires hard budget caps; API keys must use key_ref, never inline.",
       "if": {
         "properties": {"models": {"properties": {"prod": {"properties": {"provider": {"not": {"const": "hafs-qwen"}}}}}}}
       },

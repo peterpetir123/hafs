@@ -87,7 +87,7 @@ class PlatformServer:
                 length = int(self.headers.get("Content-Length") or 0)
                 data = json.loads(self.rfile.read(length))
                 if not isinstance(data, dict):
-                    raise ValueError("body harus JSON object")
+                    raise ValueError("body must be a JSON object")
                 return data
 
             def _auth(self) -> str | None:
@@ -175,7 +175,7 @@ class PlatformServer:
                         hname = str(body["harness"])
                         profile = str(body.get("profile", "dev"))
                         if profile not in ("dev", "prod"):
-                            self._send(400, {"error": "profile harus 'dev' atau 'prod'"})
+                            self._send(400, {"error": "profile must be 'dev' or 'prod'"})
                             return
                         prompt = str(body["prompt"])
                         hrec = srv.store.get_harness(tenant, hname, version=body.get("version"))

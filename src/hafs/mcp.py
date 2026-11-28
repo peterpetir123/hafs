@@ -230,7 +230,7 @@ class MCPManager:
                         sv = str(v)
                         if sv.startswith("secret://"):
                             if resolve_secret is None:
-                                raise RuntimeError(f"mcp_servers.{srv_name}.env.{k} membutuhkan resolver untuk {sv}")
+                                raise RuntimeError(f"mcp_servers.{srv_name}.env.{k} requires a secret resolver for {sv}")
                             env_resolved[k] = resolve_secret(sv)
                         else:
                             env_resolved[k] = sv

@@ -35,7 +35,7 @@ PROVIDER_DEFAULT_URLS = {
 STARTER_YAML = """version: 1
 name: my-harness
 system_prompt: |
-  Kamu asisten coding di terminal. Gunakan tool yang tersedia untuk memeriksa file sebelum menjawab.
+  You are a terminal coding assistant. Use the available tools to inspect files before answering.
 tools: [read_file, grep, list_dir]
 permissions:
   default: ask
@@ -67,12 +67,12 @@ limits:
 ORCHESTRATOR_YAML = """version: 1
 name: my-orchestrator
 system_prompt: |
-  Kamu agent engineering di terminal. Gunakan mode yang tepat (plan, build, orchestrator, atau mode kustom),
-  muat skill bila tersedia, dan delegasikan subtugas lewat call_subagent.
+  You are a terminal engineering agent. Use the appropriate mode (plan, build, orkes/orchestrator, or custom),
+  load skills when available, and delegate subtasks via call_subagent.
 default_mode: orchestrator
 modes:
   reviewer:
-    description: "Audit keamanan dan kualitas kode secara read-only tanpa mengubah file"
+    description: "Read-only code quality and security audit without modifying files"
     read_only: true
 skills: []
 mcp_servers: {}
@@ -123,8 +123,8 @@ def resolve_key_ref(key_ref: str | None) -> str:
         if val:
             return val
     raise RuntimeError(
-        f"API key untuk '{key_ref}' tidak ditemukan di environment "
-        f"(set HAFS_SECRET_{name} atau {name})"
+        f"API key for '{key_ref}' not found in environment "
+        f"(set HAFS_SECRET_{name} or {name})"
     )
 
 
@@ -137,7 +137,7 @@ def _detect_local_model(base_url: str, api_key: str) -> str:
         data = json.load(r)
     items = data.get("data") or []
     if not items:
-        raise RuntimeError(f"server di {base_url} tidak melaporkan model aktif pada /models")
+        raise RuntimeError(f"server at {base_url} reported no active models on /models")
     return str(items[0]["id"])
 
 
@@ -161,8 +161,8 @@ def build_provider(
         base_url = PROVIDER_DEFAULT_URLS[provider_name]
     else:
         raise RuntimeError(
-            f"provider '{provider_name}' butuh models.{profile}.base_url atau --base-url "
-            "(endpoint OpenAI-compatible)"
+            f"provider '{provider_name}' requires models.{profile}.base_url or --base-url "
+            "(OpenAI-compatible endpoint)"
         )
 
     api_key = "x" if provider_name == "hafs-qwen" and not cfg.get("key_ref") else resolve_key_ref(cfg.get("key_ref"))
@@ -171,7 +171,7 @@ def build_provider(
         if provider_name == "hafs-qwen":
             model_id = _detect_local_model(base_url, api_key)
         else:
-            raise RuntimeError(f"models.{profile}.id belum diisi (atau kirim --model)")
+            raise RuntimeError(f"models.{profile}.id is not set (or pass --model)")
 
     return OpenAICompatProvider(base_url, model=model_id, api_key=api_key, max_tokens=max_tokens)
 
@@ -183,7 +183,7 @@ def _terminal_confirmer(auto_yes: bool):
     def _ask(name: str, args: dict[str, Any]) -> bool:
         if not sys.stdin.isatty():
             return False
-        ans = input(f"[izin] jalankan tool '{name}' args={json.dumps(args, ensure_ascii=False)}? [y/N] ")
+        ans = input(f"[permission] run tool '{name}' args={json.dumps(args, ensure_ascii=False)}? [y/N] ")
         return ans.strip().lower() in ("y", "yes")
 
     return _ask
@@ -193,7 +193,7 @@ def _parse_define_modes(entries: list[str] | None) -> dict[str, str]:
     out: dict[str, str] = {}
     for item in entries or []:
         if "=" not in item:
-            raise ValueError(f"--define-mode harus berformat 'nama=deskripsi kegunaan' (diterima: {item!r})")
+            raise ValueError(f"--define-mode must use format 'name=purpose description' (got: {item!r})")
         name, desc = item.split("=", 1)
         out[name.strip()] = desc.strip()
     return out
@@ -240,12 +240,12 @@ def _print_event(ev: dict[str, Any]) -> None:
 def _cmd_init(args: argparse.Namespace) -> int:
     target = Path(args.path)
     if target.exists() and not args.force:
-        print(f"File sudah ada: {target} (pakai --force untuk menimpa)", file=sys.stderr)
+        print(f"File already exists: {target} (use --force to overwrite)", file=sys.stderr)
         return 1
     target.parent.mkdir(parents=True, exist_ok=True)
     tpl = ORCHESTRATOR_YAML if args.template in ("orchestrator", "orkes") else STARTER_YAML
     target.write_text(tpl, encoding="utf-8")
-    print(f"Template harness ({args.template}) dibuat: {target}")
+    print(f"Harness template ({args.template}) created: {target}")
     return 0
 
 
@@ -267,10 +267,10 @@ def _cmd_promote(args: argparse.Namespace) -> int:
     status = "PASS" if chk.passed else "FAIL"
     print(f"PROMOTION {status}: {spec['name']} (hash={chk.spec_hash})")
     if chk.trace_path:
-        print(f"  trace dev : {chk.trace_path}")
+        print(f"  dev trace : {chk.trace_path}")
     print(f"  est token : {chk.estimated_tokens}")
     if chk.estimated_cost_usd is not None:
-        print(f"  est biaya : ${chk.estimated_cost_usd:.4f}")
+        print(f"  est cost  : ${chk.estimated_cost_usd:.4f}")
     for r in chk.reasons:
         print(f"  - {r}")
     return 0 if chk.passed else 1
@@ -279,37 +279,37 @@ def _cmd_promote(args: argparse.Namespace) -> int:
 def _show_slash_features(rt: Any = None) -> None:
     active_m = rt.mode_manager.active_name if (rt and rt.mode_manager) else "build"
     print("\n" + "=" * 78)
-    print("                         FITUR & COMMANDS HAFS                           ")
+    print("                         HAFS FEATURES & COMMANDS                         ")
     print("=" * 78)
-    print(" [Mode Cepat]")
-    print("   /plan                       : Pindah ke mode PLAN (read-only: analisis & rencana)")
-    print("   /build                      : Pindah ke mode BUILD (coding & sandbox test)")
-    print("   /orkes                      : Pindah ke mode ORKES (orkestrator & sub-agent)")
-    print("   /mode <nama>                : Ganti ke mode lain / kustom")
-    print("   /modes                      : Tampilkan semua mode yang tersedia & statusnya")
-    print(" [Inspeksi & Kontrol]")
-    print("   /tools                      : Lihat daftar tool aktif pada mode saat ini")
-    print("   /skills                     : Lihat daftar skill (SKILL.md) yang terdeteksi")
-    print("   /skill load <nama>          : Muat instruksi skill ke context agent")
-    print("   /mcp                        : Lihat status server MCP & tool eksternal")
-    print("   /subagent                   : Lihat konfigurasi & batas delegasi sub-agent")
-    print("   /status                     : Status profil (dev/prod), model & token sesi")
-    print("   /clear                      : Bersihkan riwayat percakapan sesi ini")
-    print("   /  atau  /help              : Tampilkan ringkasan menu fitur ini")
-    print("   /exit atau /quit            : Keluar dari sesi interaktif")
+    print(" [Quick Modes]")
+    print("   /plan                       : Switch to PLAN mode (read-only: inspect & plan)")
+    print("   /build                      : Switch to BUILD mode (coding & sandbox tests)")
+    print("   /orkes                      : Switch to ORKES mode (orchestrator & sub-agents)")
+    print("   /mode <name>                : Switch to any built-in or custom mode")
+    print("   /modes                      : List all available modes and status")
+    print(" [Inspection & Control]")
+    print("   /tools                      : List tools allowed in the current mode")
+    print("   /skills                     : List registered skills (SKILL.md)")
+    print("   /skill load <name>          : Load skill instructions into context")
+    print("   /mcp                        : Show connected MCP servers & external tools")
+    print("   /subagent                   : Show sub-agent delegation config & limits")
+    print("   /status                     : Show profile (dev/prod), model & session tokens")
+    print("   /clear                      : Clear conversation history for this session")
+    print("   /  or  /help                : Show this feature menu")
+    print("   /exit or /quit              : Exit interactive session")
     print("-" * 78)
-    print(f" Mode aktif saat ini: '{active_m}' (ketik '/' di prompt untuk menu popup langsung)")
+    print(f" Active mode: '{active_m}' (press '/' at prompt for live popup menu)")
     print("=" * 78 + "\n")
 
 
 def _switch_mode_interactive(rt: Any, target_mode: str) -> None:
     if not rt.mode_manager:
-        print("Mode manager tidak aktif pada harness ini.")
+        print("Mode manager is not active on this harness.")
         return
     try:
         m = rt.mode_manager.switch_mode(target_mode)
         ro = " [read-only]" if m.read_only else ""
-        print(f"[mode] Beralih ke '{m.name}'{ro}: {m.description}")
+        print(f"[mode] Switched to '{m.name}'{ro}: {m.description}")
     except ValueError as exc:
         print(f"[mode error] {exc}")
 
@@ -325,10 +325,10 @@ def _run_interactive_session(
     active_m = rt.mode_manager.active_name if rt.mode_manager else "build"
     print("\n" + "=" * 78)
     print(f" HAFS Interactive Console: {spec['name']}")
-    print(f" Mode aktif : {active_m} (Pilihan: /plan, /build, /orkes)")
-    print(f" Profil     : {args.profile} | Model: {inner.model}")
-    print(" Ketik '/' untuk langsung memunculkan menu pilihan fitur (↑↓ pilih, Enter jalan).")
-    print(" Ketik '/exit' atau Ctrl+C untuk keluar.")
+    print(f" Active mode : {active_m} (Quick switch: /plan, /build, /orkes)")
+    print(f" Profile     : {args.profile} | Model: {inner.model}")
+    print(" Press '/' to open the live feature dropdown (↑↓ select, Enter run).")
+    print(" Type '/exit' or press Ctrl+C to quit.")
     print("=" * 78 + "\n")
 
     history: list[dict[str, Any]] = []
@@ -348,7 +348,7 @@ def _run_interactive_session(
                 history=input_history,
             ).strip()
         except (EOFError, KeyboardInterrupt):
-            print("\n[hafs] Sesi interaktif selesai.")
+            print("\n[hafs] Interactive session ended.")
             break
 
         if not line:
@@ -362,22 +362,22 @@ def _run_interactive_session(
             continue
 
         if line in ("/exit", "/quit", "exit", "quit"):
-            print("[hafs] Selesai. Sampai jumpa!")
+            print("[hafs] Goodbye!")
             break
 
         if line == "/clear":
             history.clear()
-            print("[hafs] Riwayat percakapan context dibersihkan.")
+            print("[hafs] Conversation history cleared.")
             continue
 
         if line == "/status":
-            print("[Status Harness]")
-            print(f"  Nama        : {spec['name']}")
-            print(f"  Profil      : {args.profile}")
+            print("[Harness Status]")
+            print(f"  Name        : {spec['name']}")
+            print(f"  Profile     : {args.profile}")
             print(f"  Model       : {inner.model}")
-            print(f"  Mode aktif  : {rt.mode_manager.active_name if rt.mode_manager else 'none'}")
+            print(f"  Active Mode : {rt.mode_manager.active_name if rt.mode_manager else 'none'}")
             print(f"  Total Token : {total_tokens}")
-            print(f"  Total Biaya : ${total_cost:.4f}")
+            print(f"  Total Cost  : ${total_cost:.4f}")
             print(f"  Workspace   : {args.workspace}")
             continue
 
@@ -387,9 +387,9 @@ def _run_interactive_session(
 
         if line == "/modes":
             if not rt.mode_manager:
-                print("Mode manager tidak aktif pada harness ini.")
+                print("Mode manager is not active on this harness.")
                 continue
-            print(f"[Daftar Mode (aktif: {rt.mode_manager.active_name})]:")
+            print(f"[Available Modes (active: {rt.mode_manager.active_name})]:")
             for m_name in rt.mode_manager.names():
                 m = rt.mode_manager.get(m_name)
                 assert m is not None
@@ -403,10 +403,10 @@ def _run_interactive_session(
             parts = line.split(maxsplit=1)
             if len(parts) == 1:
                 if rt.mode_manager:
-                    print(f"Mode aktif saat ini: '{rt.mode_manager.active_name}'.")
-                    print("Pilihan: plan, build, orkes (orchestrator). Ketik '/mode <nama>' untuk berpindah.")
+                    print(f"Current active mode: '{rt.mode_manager.active_name}'.")
+                    print("Options: plan, build, orkes (orchestrator). Type '/mode <name>' to switch.")
                 else:
-                    print("Mode manager tidak aktif pada harness ini.")
+                    print("Mode manager is not active on this harness.")
                 continue
             _switch_mode_interactive(rt, parts[1].strip())
             continue
@@ -415,9 +415,9 @@ def _run_interactive_session(
             all_tools = rt.registry.names()
             allowed = rt.mode_manager.filter_tool_names(all_tools) if rt.mode_manager else all_tools
             active_m = rt.mode_manager.active_name if rt.mode_manager else "default"
-            print(f"[Tools diizinkan pada mode '{active_m}'] ({len(allowed)}/{len(all_tools)}):")
+            print(f"[Tools allowed in mode '{active_m}'] ({len(allowed)}/{len(all_tools)}):")
             for t in sorted(all_tools):
-                status = "✓ diizinkan" if t in allowed else "✗ dibatasi mode (read-only/filter)"
+                status = "✓ allowed" if t in allowed else "✗ restricted by mode (read-only/filter)"
                 print(f"  - {t:<22} : {status}")
             continue
 
@@ -431,33 +431,33 @@ def _run_interactive_session(
                         "role": "user",
                         "content": f"[Skill Loaded: {sk.name}]\n{sk.instructions}",
                     })
-                    print(f"[skill] Instruksi '{sk.name}' berhasil dimuat ke context: {sk.description}")
+                    print(f"[skill] Loaded '{sk.name}' instructions into context: {sk.description}")
                 else:
-                    print(f"[skill error] Skill '{target_skill}' tidak ditemukan.")
+                    print(f"[skill error] Skill '{target_skill}' not found.")
             else:
                 if rt.skill_registry and len(rt.skill_registry) > 0:
-                    print(f"[Skills Terdaftar] ({len(rt.skill_registry)}):")
+                    print(f"[Registered Skills] ({len(rt.skill_registry)}):")
                     for s_name in rt.skill_registry.names():
                         s = rt.skill_registry.get(s_name)
                         if s is None:
                             continue
                         ao = " [always-on]" if s.always_on else ""
                         print(f"  - {s.name:<20}{ao} : {s.description}")
-                    print("Gunakan '/skill load <nama>' untuk memuat instruksi ke context.")
+                    print("Use '/skill load <name>' to load skill instructions into context.")
                 else:
-                    print("[Skills] Tidak ada skill yang dikonfigurasi dalam spec atau direktori skills.")
+                    print("[Skills] No skills configured in spec or skills directory.")
             continue
 
         if line == "/mcp":
             if rt.mcp_manager and rt.mcp_manager.clients:
                 reg_tools = rt.registry.names()
-                print(f"[MCP Servers Terhubung] ({len(rt.mcp_manager.clients)}):")
+                print(f"[Connected MCP Servers] ({len(rt.mcp_manager.clients)}):")
                 for s_name in rt.mcp_manager.clients:
                     prefix = f"mcp__{s_name}__"
                     t_names = [t for t in reg_tools if t.startswith(prefix)]
                     print(f"  - {s_name}: {len(t_names)} tools ({', '.join(t_names)})")
             else:
-                print("[MCP] Tidak ada MCP server yang aktif/dikonfigurasi dalam spec.")
+                print("[MCP] No MCP servers configured or connected in spec.")
             continue
 
         if line == "/subagent":
@@ -469,11 +469,11 @@ def _run_interactive_session(
                 print(f"  max_calls          : {sa.max_calls}")
                 print(f"  max_steps_per_call : {sa.max_steps_per_call}")
             else:
-                print("[Sub-agents]: Dinonaktifkan pada spec (subagents.enabled = false).")
+                print("[Sub-agents]: Disabled in spec (subagents.enabled = false).")
             continue
 
         if line.startswith("/"):
-            print(f"Perintah '{line}' tidak dikenal. Ketik '/' untuk melihat semua fitur & slash commands.")
+            print(f"Unknown command '{line}'. Type '/' to see all features & slash commands.")
             continue
 
         res = run(
@@ -496,7 +496,7 @@ def _run_interactive_session(
         if res.final_text:
             print(f"\n{res.final_text}\n")
         else:
-            print(f"\n[selesai: status={res.status} steps={res.steps}]\n")
+            print(f"\n[done: status={res.status} steps={res.steps}]\n")
 
     if recorder.responses:
         trace_out = Path(args.trace_out) if getattr(args, "trace_out", None) else default_trace_path(args.workspace, spec["name"], args.profile)
@@ -508,7 +508,7 @@ def _run_interactive_session(
             result=last_res or RunResult(status="completed", total_tokens=total_tokens, total_cost_usd=total_cost),
             llm_responses=recorder.responses,
         )
-        print(f"[hafs] trace interaktif disimpan: {trace_out}", file=sys.stderr)
+        print(f"[hafs] interactive trace saved: {trace_out}", file=sys.stderr)
 
     return 0
 
@@ -537,16 +537,16 @@ def _cmd_run(args: argparse.Namespace) -> int:
             usd_per_1k_tokens=args.usd_per_1k,
         )
         if not chk.passed:
-            print("BLOCKED oleh Promotion Gate (profil prod belum boleh jalan):", file=sys.stderr)
+            print("BLOCKED by Promotion Gate (prod profile is not allowed yet):", file=sys.stderr)
             for r in chk.reasons:
                 print(f"  - {r}", file=sys.stderr)
-            print(f"Jalankan dulu: hafs run {args.spec} \"<prompt>\" --profile dev", file=sys.stderr)
+            print(f"Run first: hafs run {args.spec} \"<prompt>\" --profile dev", file=sys.stderr)
             return 2
 
     run_spec = copy.deepcopy(spec)
     if args.dry_run:
         run_spec["limits"]["max_steps"] = min(run_spec["limits"]["max_steps"], 2)
-        print("[dry-run] max_steps dibatasi ke 2", file=sys.stderr)
+        print("[dry-run] max_steps capped at 2", file=sys.stderr)
 
     inner = build_provider(
         run_spec,
@@ -675,7 +675,7 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     if args.profile == "prod":
         chk = check_promotion(spec, workspace=args.workspace)
         if not chk.passed:
-            print("BLOCKED oleh Promotion Gate (profil prod belum boleh di-eval):", file=sys.stderr)
+            print("BLOCKED by Promotion Gate (prod profile cannot be evaluated yet):", file=sys.stderr)
             for r in chk.reasons:
                 print(f"  - {r}", file=sys.stderr)
             return 2
@@ -753,7 +753,7 @@ def _cmd_tenant(args: argparse.Namespace) -> int:
     store = _open_store(args.data_dir)
     token = store.create_tenant(args.tenant_id)
     print(f"TENANT CREATED: {args.tenant_id}")
-    print(f"TOKEN (simpan sekali ini): {token}")
+    print(f"TOKEN (save once now): {token}")
     return 0
 
 
@@ -763,13 +763,13 @@ def _cmd_secret(args: argparse.Namespace) -> int:
         if args.from_env:
             val = os.environ.get(args.from_env)
             if not val:
-                raise RuntimeError(f"env var {args.from_env} kosong")
+                raise RuntimeError(f"env var {args.from_env} is empty")
         elif args.value is not None:
             val = args.value
         else:
             val = sys.stdin.read().strip()
         store.set_secret(args.tenant, args.name, val)
-        print(f"SECRET STORED: tenant={args.tenant} name={args.name} (terenkripsi)")
+        print(f"SECRET STORED: tenant={args.tenant} name={args.name} (encrypted)")
         return 0
     if args.secret_cmd == "list":
         for item in store.list_secrets(args.tenant):
@@ -798,7 +798,7 @@ def _cmd_list(args: argparse.Namespace) -> int:
             print(f"{h['tenant_id']}/{h['name']}\tv{h['version']}\t{h['spec_hash']}")
     else:
         if not args.tenant:
-            raise ValueError("pakai --tenant <id> atau --public")
+            raise ValueError("pass --tenant <id> or --public")
         for h in store.list_harnesses(args.tenant):
             vis = "public" if h["public"] else "private"
             print(f"{h['name']}\tv{h['version']}\t{vis}\t{h['spec_hash']}")
@@ -807,7 +807,7 @@ def _cmd_list(args: argparse.Namespace) -> int:
 
 def _cmd_fork(args: argparse.Namespace) -> int:
     if "/" not in args.source:
-        raise ValueError("format source harus <src_tenant>/<harness_name>")
+        raise ValueError("source format must be <src_tenant>/<harness_name>")
     src_tenant, src_name = args.source.split("/", 1)
     store = _open_store(args.data_dir)
     rec = store.fork_harness(src_tenant, src_name, args.tenant, dst_name=args.as_name)
@@ -848,16 +848,16 @@ def _cmd_skill(args: argparse.Namespace) -> int:
         base = Path(args.dir) / args.name
         target = base / "SKILL.md"
         if target.exists() and not args.force:
-            print(f"Skill sudah ada: {target} (pakai --force untuk menimpa)", file=sys.stderr)
+            print(f"Skill already exists: {target} (use --force to overwrite)", file=sys.stderr)
             return 1
         base.mkdir(parents=True, exist_ok=True)
         body = (
             f"---\nname: {args.name}\ndescription: {args.description}\n---\n\n"
             f"# Skill: {args.name}\n\n"
-            f"{args.instructions or 'Tulis panduan langkah kerja skill ini di sini.'}\n"
+            f"{args.instructions or 'Write step-by-step instructions for this skill here.'}\n"
         )
         target.write_text(body, encoding="utf-8")
-        print(f"SKILL DIBUAT: {target}")
+        print(f"SKILL CREATED: {target}")
         return 0
     return 1
 
@@ -887,63 +887,63 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="hafs", description="HAFS - Harness Agent From Scratch CLI")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p_init = sub.add_parser("init", help="Buat template YAML harness baru")
+    p_init = sub.add_parser("init", help="Create a new YAML harness template")
     p_init.add_argument("path", nargs="?", default="harness.yaml")
     p_init.add_argument("--template", choices=["basic", "orchestrator", "orkes"], default="basic")
     p_init.add_argument("--force", action="store_true")
     p_init.set_defaults(fn=_cmd_init)
 
-    p_val = sub.add_parser("validate", help="Validasi file spec YAML")
+    p_val = sub.add_parser("validate", help="Validate a YAML spec file")
     p_val.add_argument("spec")
     p_val.set_defaults(fn=_cmd_validate)
 
-    p_run = sub.add_parser("run", help="Jalankan harness pada profil dev atau prod")
+    p_run = sub.add_parser("run", help="Run a harness on the dev or prod profile")
     p_run.add_argument("spec")
-    p_run.add_argument("prompt", nargs="?", default=None, help="Prompt tugas (kosongkan untuk sesi interaktif)")
-    p_run.add_argument("-i", "--interactive", action="store_true", help="Masuk ke sesi interaktif terminal")
+    p_run.add_argument("prompt", nargs="?", default=None, help="Task prompt (omit to open interactive console)")
+    p_run.add_argument("-i", "--interactive", action="store_true", help="Open interactive terminal console")
     p_run.add_argument("--profile", choices=["dev", "prod"], default="dev")
     p_run.add_argument("--workspace", default=".")
-    p_run.add_argument("--mode", help="Mode awal (plan, build, orkes, orchestrator, atau mode kustom)")
+    p_run.add_argument("--mode", help="Initial mode (plan, build, orkes, orchestrator, or custom)")
     p_run.add_argument(
         "--define-mode",
         action="append",
-        help="Definisikan mode kustom di CLI dengan format 'nama=deskripsi kegunaan' (bisa diulang)",
+        help="Define a custom mode on CLI as 'name=purpose description' (repeatable)",
     )
     p_run.add_argument("--base-url")
     p_run.add_argument("--model")
     p_run.add_argument("--max-tokens", type=int, default=768)
-    p_run.add_argument("--dry-run", action="store_true", help="Batasi run maksimal 2 langkah")
-    p_run.add_argument("--yes", action="store_true", help="Setujui otomatis semua tool berizin 'ask'")
-    p_run.add_argument("--trace-out", help="Path file output trace JSONL")
-    p_run.add_argument("--dev-trace", help="Trace dev spesifik untuk Promotion Gate saat --profile prod")
-    p_run.add_argument("--usd-per-1k", type=float, help="Tarif estimasi USD per 1k token untuk cek budget prod")
-    p_run.add_argument("--sandbox-timeout", type=float, default=15.0, help="Batas waktu detik per perintah bash di sandbox")
-    p_run.add_argument("--sandbox-ro", action="store_true", help="Mount workspace sebagai read-only di sandbox")
+    p_run.add_argument("--dry-run", action="store_true", help="Cap run at 2 steps")
+    p_run.add_argument("--yes", action="store_true", help="Auto-approve all 'ask' permission prompts")
+    p_run.add_argument("--trace-out", help="Output JSONL trace file path")
+    p_run.add_argument("--dev-trace", help="Specific dev trace for Promotion Gate when using --profile prod")
+    p_run.add_argument("--usd-per-1k", type=float, help="Estimated USD per 1k tokens for prod budget check")
+    p_run.add_argument("--sandbox-timeout", type=float, default=15.0, help="Per-command timeout in seconds inside sandbox")
+    p_run.add_argument("--sandbox-ro", action="store_true", help="Mount workspace read-only inside sandbox")
     p_run.set_defaults(fn=_cmd_run)
 
-    p_chat = sub.add_parser("chat", help="Mulai sesi konsol interaktif dengan slash commands (/), mode plan/build/orkes, skill & MCP")
+    p_chat = sub.add_parser("chat", help="Open interactive console with live '/' menu, plan/build/orkes modes, skills & MCP")
     p_chat.add_argument("spec", nargs="?", default="harness.yaml")
     p_chat.add_argument("--profile", choices=["dev", "prod"], default="dev")
     p_chat.add_argument("--workspace", default=".")
-    p_chat.add_argument("--mode", help="Mode awal (plan, build, orkes, orchestrator, atau mode kustom)")
+    p_chat.add_argument("--mode", help="Initial mode (plan, build, orkes, orchestrator, or custom)")
     p_chat.add_argument(
         "--define-mode",
         action="append",
-        help="Definisikan mode kustom di CLI dengan format 'nama=deskripsi kegunaan'",
+        help="Define a custom mode on CLI as 'name=purpose description'",
     )
     p_chat.add_argument("--base-url")
     p_chat.add_argument("--model")
     p_chat.add_argument("--max-tokens", type=int, default=768)
-    p_chat.add_argument("--dry-run", action="store_true", help="Batasi run maksimal 2 langkah")
-    p_chat.add_argument("--yes", action="store_true", help="Setujui otomatis semua tool berizin 'ask'")
-    p_chat.add_argument("--trace-out", help="Path file output trace JSONL")
-    p_chat.add_argument("--dev-trace", help="Trace dev spesifik untuk Promotion Gate saat --profile prod")
-    p_chat.add_argument("--usd-per-1k", type=float, help="Tarif estimasi USD per 1k token untuk cek budget prod")
-    p_chat.add_argument("--sandbox-timeout", type=float, default=15.0, help="Batas waktu detik per perintah bash di sandbox")
-    p_chat.add_argument("--sandbox-ro", action="store_true", help="Mount workspace sebagai read-only di sandbox")
+    p_chat.add_argument("--dry-run", action="store_true", help="Cap run at 2 steps")
+    p_chat.add_argument("--yes", action="store_true", help="Auto-approve all 'ask' permission prompts")
+    p_chat.add_argument("--trace-out", help="Output JSONL trace file path")
+    p_chat.add_argument("--dev-trace", help="Specific dev trace for Promotion Gate when using --profile prod")
+    p_chat.add_argument("--usd-per-1k", type=float, help="Estimated USD per 1k tokens for prod budget check")
+    p_chat.add_argument("--sandbox-timeout", type=float, default=15.0, help="Per-command timeout in seconds inside sandbox")
+    p_chat.add_argument("--sandbox-ro", action="store_true", help="Mount workspace read-only inside sandbox")
     p_chat.set_defaults(fn=_cmd_chat)
 
-    p_rep = sub.add_parser("replay", help="Putar ulang trace JSONL tanpa memanggil LLM")
+    p_rep = sub.add_parser("replay", help="Replay a JSONL trace offline without calling an LLM")
     p_rep.add_argument("trace")
     p_rep.add_argument("--spec", required=True)
     p_rep.add_argument("--workspace", default=".")
@@ -952,15 +952,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_rep.add_argument("--sandbox-ro", action="store_true")
     p_rep.set_defaults(fn=_cmd_replay)
 
-    p_pro = sub.add_parser("promote", help="Cek kelayakan harness dari dev ke prod (Promotion Gate)")
+    p_pro = sub.add_parser("promote", help="Check Promotion Gate readiness from dev to prod")
     p_pro.add_argument("spec")
     p_pro.add_argument("--workspace", default=".")
     p_pro.add_argument("--trace")
-    p_pro.add_argument("--eval-report", help="Opsional: syaratkan laporan eval dev 100%% lulus")
+    p_pro.add_argument("--eval-report", help="Optional: require dev eval report with 100%% pass rate")
     p_pro.add_argument("--usd-per-1k", type=float)
     p_pro.set_defaults(fn=_cmd_promote)
 
-    p_eval = sub.add_parser("eval", help="Jalankan suite eval YAML pada profil dev atau prod")
+    p_eval = sub.add_parser("eval", help="Run a YAML eval suite on the dev or prod profile")
     p_eval.add_argument("spec")
     p_eval.add_argument("suite")
     p_eval.add_argument("--profile", choices=["dev", "prod"], default="dev")
@@ -971,15 +971,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--max-tokens", type=int, default=768)
     p_eval.add_argument("--yes", action="store_true")
     p_eval.add_argument("--sandbox-ro", action="store_true")
-    p_eval.add_argument("--out", help="Path file output JSON laporan eval")
+    p_eval.add_argument("--out", help="Output JSON eval report file path")
     p_eval.set_defaults(fn=_cmd_eval)
 
-    p_cmp = sub.add_parser("compare", help="Bandingkan hasil eval dev vs prod (deteksi transfer gap)")
+    p_cmp = sub.add_parser("compare", help="Compare dev vs prod eval reports (detect transfer gap)")
     p_cmp.add_argument("dev_report")
     p_cmp.add_argument("prod_report")
     p_cmp.set_defaults(fn=_cmd_compare)
 
-    p_gw = sub.add_parser("gateway", help="Jalankan inference gateway antrean & kuota di depan Qwen lokal")
+    p_gw = sub.add_parser("gateway", help="Run queue & quota inference gateway in front of local Qwen")
     p_gw.add_argument("--upstream", default="http://127.0.0.1:8000/v1")
     p_gw.add_argument("--host", default="127.0.0.1")
     p_gw.add_argument("--port", type=int, default=8080)
@@ -990,12 +990,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_gw.add_argument("--max-tokens-cap", type=int, default=1024)
     p_gw.set_defaults(fn=_cmd_gateway)
 
-    p_ten = sub.add_parser("tenant", help="Buat tenant baru & token akses platform")
+    p_ten = sub.add_parser("tenant", help="Create a new tenant & platform access token")
     p_ten.add_argument("tenant_id")
     p_ten.add_argument("--data-dir", default=".")
     p_ten.set_defaults(fn=_cmd_tenant)
 
-    p_sec = sub.add_parser("secret", help="Kelola BYOK API key terenkripsi per tenant")
+    p_sec = sub.add_parser("secret", help="Manage encrypted per-tenant BYOK API keys")
     sec_sub = p_sec.add_subparsers(dest="secret_cmd", required=True)
     ps_set = sec_sub.add_parser("set")
     ps_set.add_argument("--tenant", required=True)
@@ -1014,27 +1014,27 @@ def build_parser() -> argparse.ArgumentParser:
     ps_del.add_argument("--data-dir", default=".")
     ps_del.set_defaults(fn=_cmd_secret)
 
-    p_push = sub.add_parser("push", help="Simpan & versi-kan spec YAML ke registry platform")
+    p_push = sub.add_parser("push", help="Store & version a YAML spec in the platform registry")
     p_push.add_argument("spec")
     p_push.add_argument("--tenant", required=True)
     p_push.add_argument("--public", action="store_true")
     p_push.add_argument("--data-dir", default=".")
     p_push.set_defaults(fn=_cmd_push)
 
-    p_ls = sub.add_parser("list", help="Daftar harness milik tenant atau galeri publik")
+    p_ls = sub.add_parser("list", help="List harnesses owned by a tenant or in the public gallery")
     p_ls.add_argument("--tenant")
     p_ls.add_argument("--public", action="store_true")
     p_ls.add_argument("--data-dir", default=".")
     p_ls.set_defaults(fn=_cmd_list)
 
-    p_fk = sub.add_parser("fork", help="Fork harness publik (<tenant>/<nama>) ke tenant sendiri")
+    p_fk = sub.add_parser("fork", help="Fork a public harness (<tenant>/<name>) into your tenant")
     p_fk.add_argument("source")
     p_fk.add_argument("--tenant", required=True)
     p_fk.add_argument("--as", dest="as_name")
     p_fk.add_argument("--data-dir", default=".")
     p_fk.set_defaults(fn=_cmd_fork)
 
-    p_srv = sub.add_parser("serve", help="Jalankan API platform multi-tenant untuk klien terminal")
+    p_srv = sub.add_parser("serve", help="Run the multi-tenant HTTP platform API for terminal clients")
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=9000)
     p_srv.add_argument("--qwen-url", default="http://127.0.0.1:8080/v1")
@@ -1042,7 +1042,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv.add_argument("--max-tokens", type=int, default=768)
     p_srv.set_defaults(fn=_cmd_serve)
 
-    p_sk = sub.add_parser("skill", help="Buat template SKILL.md baru")
+    p_sk = sub.add_parser("skill", help="Create a new SKILL.md template")
     sk_sub = p_sk.add_subparsers(dest="skill_cmd", required=True)
     psk_c = sk_sub.add_parser("create")
     psk_c.add_argument("name")
@@ -1052,7 +1052,7 @@ def build_parser() -> argparse.ArgumentParser:
     psk_c.add_argument("--force", action="store_true")
     psk_c.set_defaults(fn=_cmd_skill)
 
-    p_md = sub.add_parser("mode", help="Lihat daftar mode default & kustom")
+    p_md = sub.add_parser("mode", help="List built-in & custom modes")
     md_sub = p_md.add_subparsers(dest="mode_cmd", required=True)
     pmd_l = md_sub.add_parser("list")
     pmd_l.add_argument("--spec")
@@ -1060,9 +1060,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_mcp = sub.add_parser(
         "mcp-serve",
-        help="Jalankan HAFS sebagai MCP Server (stdio JSON-RPC 2.0) agar agent lain bisa membuat harness lewat MCP tools",
+        help="Run HAFS as an MCP Server (stdio JSON-RPC 2.0) so external agents can build harnesses via MCP tools",
     )
-    p_mcp.add_argument("--workspace", default=".", help="Direktori kerja default untuk operasi file harness")
+    p_mcp.add_argument("--workspace", default=".", help="Default working directory for harness file operations")
     p_mcp.set_defaults(fn=_cmd_mcp_serve)
 
     return ap

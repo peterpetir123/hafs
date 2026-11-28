@@ -1,11 +1,11 @@
 ---
 name: code-reviewer
-description: Panduan audit bug, keamanan, dan kualitas kode secara terstruktur
+description: Structured guide for auditing bugs, security issues, and code quality
 ---
 
 # Skill: Code Reviewer
 
-Saat meninjau kode:
-1. Cek kebenaran logika dan edge case (null, kosong, batas angka).
-2. Cek celah keamanan (path traversal, injeksi, kebocoran secret).
-3. Laporkan temuan paling kritis dulu lengkap dengan nama file dan barisnya.
+When reviewing code:
+1. Check logic correctness and edge cases (null, empty, numeric boundaries).
+2. Check security vulnerabilities (path traversal, injection, secret leaks).
+3. Report the most critical findings first with exact file names and line numbers.

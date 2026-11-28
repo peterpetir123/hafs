@@ -36,7 +36,7 @@ def check_promotion(
             passed=False,
             spec_hash=want_hash,
             trace_path=str(target) if target else None,
-            reasons=["belum ada trace run 'dev' untuk harness ini"],
+            reasons=["no 'dev' run trace found for this harness"],
         )
 
     try:
@@ -46,23 +46,23 @@ def check_promotion(
             passed=False,
             spec_hash=want_hash,
             trace_path=str(target),
-            reasons=[f"trace dev tidak valid: {exc}"],
+            reasons=[f"invalid dev trace: {exc}"],
         )
 
     reasons: list[str] = []
     if meta.get("profile") != "dev":
-        reasons.append(f"trace bukan dari profil 'dev' (profile={meta.get('profile')!r})")
+        reasons.append(f"trace is not from 'dev' profile (profile={meta.get('profile')!r})")
     if meta.get("spec_hash") != want_hash:
         reasons.append(
-            f"spec berubah sejak trace dev terakhir (trace={meta.get('spec_hash')}, sekarang={want_hash})"
+            f"spec changed since last dev trace (trace={meta.get('spec_hash')}, current={want_hash})"
         )
     if meta.get("status") != "completed":
-        reasons.append(f"run dev tidak selesai bersih (status={meta.get('status')!r}, reason={meta.get('stop_reason')})")
+        reasons.append(f"dev run did not complete cleanly (status={meta.get('status')!r}, reason={meta.get('stop_reason')})")
 
     tool_errors = [e for e in events if e.get("type") == "tool" and not e.get("ok")]
     if tool_errors:
         kinds = sorted({str(e.get("error_kind")) for e in tool_errors})
-        reasons.append(f"trace dev masih mengandung {len(tool_errors)} tool error ({', '.join(kinds)})")
+        reasons.append(f"dev trace still contains {len(tool_errors)} tool error(s) ({', '.join(kinds)})")
 
     est_tokens = int(meta.get("total_tokens") or 0)
     est_cost: float | None = None
@@ -71,20 +71,20 @@ def check_promotion(
         budget_cap = spec["limits"].get("budget_usd_per_run")
         if budget_cap is not None and est_cost > budget_cap:
             reasons.append(
-                f"estimasi biaya prod (${est_cost:.4f}) melebihi budget_usd_per_run (${budget_cap:.4f})"
+                f"estimated prod cost (${est_cost:.4f}) exceeds budget_usd_per_run (${budget_cap:.4f})"
             )
 
     if eval_path is not None:
         try:
             rep = load_eval_report(eval_path)
             if rep.profile != "dev":
-                reasons.append(f"eval report bukan profil 'dev' (profile={rep.profile!r})")
+                reasons.append(f"eval report is not from 'dev' profile (profile={rep.profile!r})")
             if rep.spec_hash != want_hash:
-                reasons.append(f"spec berubah sejak eval dev (eval={rep.spec_hash}, sekarang={want_hash})")
+                reasons.append(f"spec changed since dev eval (eval={rep.spec_hash}, current={want_hash})")
             if rep.pass_rate < 1.0:
-                reasons.append(f"eval dev belum 100% lulus ({rep.passed}/{rep.total})")
+                reasons.append(f"dev eval did not pass 100% ({rep.passed}/{rep.total})")
         except Exception as exc:
-            reasons.append(f"eval report tidak valid: {exc}")
+            reasons.append(f"invalid eval report: {exc}")
 
     return PromotionCheck(
         passed=len(reasons) == 0,

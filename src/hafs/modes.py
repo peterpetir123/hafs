@@ -24,50 +24,50 @@ class Mode:
 
 
 def _default_prompt_for(name: str, description: str, read_only: bool) -> str:
-    ro_note = " Mode ini READ-ONLY: jangan mengubah file atau menjalankan perintah destruktif." if read_only else ""
-    return f"Kamu sedang berada di mode '{name}'. Tujuan mode ini: {description}.{ro_note}"
+    ro_note = " This mode is READ-ONLY: do not modify files or run destructive commands." if read_only else ""
+    return f"You are currently in '{name}' mode. Purpose: {description}.{ro_note}"
 
 
 DEFAULT_MODES: dict[str, Mode] = {
     "plan": Mode(
         name="plan",
-        description="Analisis codebase dan susun rencana langkah demi langkah tanpa mengubah file.",
+        description="Analyze the codebase and design a step-by-step plan without modifying files.",
         system_prompt=(
-            "Kamu berada di mode PLAN (read-only). Selidiki file terkait dulu menggunakan tool baca, "
-            "identifikasi akar masalah/risiko, lalu susun rencana terstruktur dan terukur sebelum eksekusi. "
-            "Jangan mengedit file di mode ini; pindah ke mode 'build' saat siap mengeksekusi."
+            "You are in PLAN mode (read-only). Inspect relevant files first using read tools, "
+            "identify root causes and risks, and lay out a structured, verifiable plan before execution. "
+            "Do not modify files in this mode; switch to 'build' mode when ready to implement."
         ),
         read_only=True,
         builtin=True,
     ),
     "build": Mode(
         name="build",
-        description="Implementasikan perubahan kode, jalankan perintah/test di sandbox, dan verifikasi hasilnya.",
+        description="Implement code changes, run commands/tests in the sandbox, and verify results.",
         system_prompt=(
-            "Kamu berada di mode BUILD. Baca file sebelum mengubahnya, lakukan perubahan minimal yang tepat, "
-            "dan verifikasi hasil perubahan sebelum menyatakan selesai."
+            "You are in BUILD mode. Read files before modifying them, make minimal accurate changes, "
+            "and verify the result before declaring completion."
         ),
         read_only=False,
         builtin=True,
     ),
     "orchestrator": Mode(
         name="orchestrator",
-        description="Pecah tugas kompleks menjadi subtugas, delegasikan ke sub-agent pada mode yang tepat, lalu rangkum hasilnya.",
+        description="Break complex tasks into subtasks, delegate to sub-agents in the right mode, and synthesize results.",
         system_prompt=(
-            "Kamu berada di mode ORCHESTRATOR. Pecah pekerjaan besar menjadi subtugas fokus dan delegasikan "
-            "dengan tool 'call_subagent' (pilih mode 'plan', 'build', 'orkes', atau buat mode khusus lewat 'create_mode' "
-            "sesuai kebutuhan). Gabungkan hasil sub-agent dan pastikan hasilnya konsisten."
+            "You are in ORCHESTRATOR mode. Break large tasks into focused subtasks and delegate them "
+            "via 'call_subagent' (choose 'plan', 'build', 'orkes', or create a custom mode via 'create_mode' "
+            "as needed). Combine sub-agent outputs and verify consistency."
         ),
         read_only=False,
         builtin=True,
     ),
     "orkes": Mode(
         name="orkes",
-        description="Pecah tugas kompleks menjadi subtugas, delegasikan ke sub-agent pada mode yang tepat, lalu rangkum hasilnya (alias dari orchestrator).",
+        description="Orchestrator alias: break complex tasks into subtasks, delegate to sub-agents, and synthesize results.",
         system_prompt=(
-            "Kamu berada di mode ORKES (Orchestrator). Pecah pekerjaan besar menjadi subtugas fokus dan delegasikan "
-            "dengan tool 'call_subagent' (pilih mode 'plan', 'build', 'orkes', atau buat mode khusus lewat 'create_mode' "
-            "sesuai kebutuhan). Gabungkan hasil sub-agent dan pastikan hasilnya konsisten."
+            "You are in ORKES (Orchestrator) mode. Break large tasks into focused subtasks and delegate them "
+            "via 'call_subagent' (choose 'plan', 'build', 'orkes', or create a custom mode via 'create_mode' "
+            "as needed). Combine sub-agent outputs and verify consistency."
         ),
         read_only=False,
         builtin=True,
@@ -89,7 +89,7 @@ class ModeManager:
         self._allowed_base_tools = set(allowed_base_tools) if allowed_base_tools is not None else None
         if active_mode not in self._modes:
             avail = ", ".join(self._modes)
-            raise ValueError(f"mode '{active_mode}' tidak ditemukan; tersedia: {avail}")
+            raise ValueError(f"mode '{active_mode}' not found; available: {avail}")
         self.active_name = active_mode
 
     @classmethod
@@ -104,7 +104,7 @@ class ModeManager:
         modes = dict(DEFAULT_MODES)
         for name, cfg in (spec.get("modes") or {}).items():
             if not MODE_NAME_RE.match(name):
-                raise ValueError(f"nama mode tidak valid: {name!r}")
+                raise ValueError(f"invalid mode name: {name!r}")
             desc = str(cfg["description"]).strip()
             ro = bool(cfg.get("read_only", False))
             sp = str(cfg.get("system_prompt") or _default_prompt_for(name, desc, ro))
@@ -113,7 +113,7 @@ class ModeManager:
 
         for name, desc in (extra_modes or {}).items():
             if not MODE_NAME_RE.match(name):
-                raise ValueError(f"nama mode tidak valid: {name!r}")
+                raise ValueError(f"invalid mode name: {name!r}")
             modes[name] = Mode(
                 name=name,
                 description=desc,
@@ -148,16 +148,16 @@ class ModeManager:
         system_prompt: str | None = None,
     ) -> Mode:
         if not MODE_NAME_RE.match(name):
-            raise ValueError("nama mode harus huruf kecil/angka/'-'/'_' (diawali huruf, maks 32 karakter)")
+            raise ValueError("mode name must be lowercase letters/digits/'-'/'_' (starting with a letter, max 32 chars)")
         if not description.strip():
-            raise ValueError("deskripsi kegunaan mode wajib diisi")
+            raise ValueError("mode description is required")
         tlist: tuple[str, ...] | None = None
         if tools is not None:
             # Never allow privilege escalation beyond tools registered in this harness.
             if self._allowed_base_tools is not None:
                 unknown = [t for t in tools if t not in self._allowed_base_tools and t not in ALWAYS_ALLOWED_META_TOOLS]
                 if unknown:
-                    raise ValueError(f"mode '{name}' meminta tool di luar harness: {', '.join(unknown)}")
+                    raise ValueError(f"mode '{name}' requested tools outside harness: {', '.join(unknown)}")
             tlist = tuple(tools)
         sp = (system_prompt or "").strip() or _default_prompt_for(name, description.strip(), read_only)
         m = Mode(name=name, description=description.strip(), system_prompt=sp, read_only=read_only, tools=tlist, builtin=False)
@@ -167,7 +167,7 @@ class ModeManager:
     def switch_mode(self, name: str) -> Mode:
         if name not in self._modes:
             avail = ", ".join(self._modes)
-            raise ValueError(f"mode '{name}' tidak dikenal; tersedia: {avail}")
+            raise ValueError(f"unknown mode '{name}'; available: {avail}")
         self.active_name = name
         return self._modes[name]
 
@@ -187,7 +187,7 @@ class ModeManager:
             f"[Active Mode: {m.name}]",
             m.system_prompt,
             "",
-            "[Available Modes] (gunakan switch_mode untuk berpindah, atau create_mode untuk membuat mode baru):",
+            "[Available Modes] (use switch_mode to switch, or create_mode to create a new mode):",
         ]
         for mode in self._modes.values():
             marker = "*" if mode.name == m.name else "-"
@@ -202,7 +202,7 @@ class ModeManager:
             reason = args.get("reason") or ""
             if on_change:
                 on_change("mode_switch", m.name, f"{prev} -> {m.name}" + (f" ({reason})" if reason else ""))
-            return f"Mode beralih: {prev} -> {m.name}. {m.description}"
+            return f"Switched mode: {prev} -> {m.name}. {m.description}"
 
         def _create(args: dict[str, Any]) -> str:
             m = self.create_mode(
@@ -216,13 +216,13 @@ class ModeManager:
                 self.switch_mode(m.name)
             if on_change:
                 on_change("mode_create", m.name, m.description)
-            state = "dan langsung diaktifkan" if args.get("activate", True) else "dan siap dipakai"
-            return f"Mode baru '{m.name}' dibuat {state}: {m.description}"
+            state = "and activated" if args.get("activate", True) else "and ready to use"
+            return f"Created mode '{m.name}' ({state}): {m.description}"
 
         return [
             Tool(
                 name="switch_mode",
-                description="Berpindah ke mode agent lain (mis. plan, build, orchestrator, atau mode kustom).",
+                description="Switch to another agent mode (e.g. plan, build, orkes, orchestrator, or a custom mode).",
                 parameters={
                     "type": "object",
                     "additionalProperties": False,
@@ -236,7 +236,7 @@ class ModeManager:
             ),
             Tool(
                 name="create_mode",
-                description="Buat mode agent baru dengan menentukan nama dan deskripsi kegunaannya (opsional read_only & subset tools).",
+                description="Create a new agent mode by specifying its name and purpose description (optional read_only & tool subset).",
                 parameters={
                     "type": "object",
                     "additionalProperties": False,

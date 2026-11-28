@@ -1,37 +1,28 @@
-# HAFS: Scope (Fase 0)
+# HAFS: Scope
 
-## Apa itu HAFS
-Platform tempat orang membuat **harness agent** mereka sendiri (loop agent, tool, izin, konteks, batas).
-Harness didefinisikan sebagai **data** (YAML, lihat `spec/harness.schema.json`), bukan kode.
+## What is HAFS
+A platform where developers build their own **agent harnesses** (agent loop, tools, permissions, context, limits).
+Harnesses are defined as **data** (YAML, see `spec/harness.schema.json`), not code.
 
-## Proposisi nilai
-Merekayasa harness boros token. HAFS menyediakan model lokal (Qwen 3.5-9B modifikasi) sebagai
-**model dev gratis** untuk iterasi, sehingga harness yang rusak tidak membakar biaya LLM API.
-Produksi memakai LLM API pilihan pengguna (BYOK).
+## Value Proposition
+Engineering an agent harness is token-expensive. HAFS uses a local model (e.g., Qwen 3.5-9B) as a
+**free dev model** for rapid iteration so broken harnesses never burn paid LLM API credits.
+Production uses the user's own LLM API (BYOK).
 
-## Prinsip
-1. Harness yang belum lolos di `dev` tidak boleh menyentuh `prod` (promotion gate).
-2. Qwen menangkap bug **struktural** (loop, format, tool, izin). Bug **perilaku** hanya terlihat di model prod.
-   Karena itu `prod` tetap wajib punya budget cap dan circuit breaker.
-3. Sandbox adalah syarat sebelum ada pengguna eksternal.
+## Principles
+1. A harness that has not passed in `dev` cannot touch `prod` (Promotion Gate).
+2. Local Qwen catches **structural** bugs (loops, formatting, tool schemas, permissions). **Behavioral** bugs only show up on prod models — so `prod` still enforces hard budget caps and circuit breakers.
+3. Sandboxing is mandatory before supporting external users.
 
-## Target (asumsi default, belum dikonfirmasi)
-- Pengguna: developer (spec YAML).
-- Hosted, engine open-source.
-- Qwen di vLLM, 1 GPU, 5-10 pengguna bersamaan.
+## Target
+- Users: developers (declarative YAML specs) and AI agents (via `SKILL.md` + `hafs mcp-serve`).
+- Local-first open-source engine with optional multi-tenant HTTP server.
 
-## Non-goals (MVP)
-- Multi-agent / sub-agent, marketplace, billing, builder visual, fine-tuning sebagai layanan.
-
-## MVP
-Engine inti (constrained decoding + repair loop) · Harness Spec dev/prod · gateway Qwen dengan antrean ·
-sandbox · trace + record/replay · promotion gate + budget cap + circuit breaker · UI minimal.
-
-## Status
-- [x] Fase 0: scope, skema spec, skrip benchmark
-- [x] Fase 1: engine inti (loop, provider adapter, tool registry, repair loop, circuit breaker, compaction)
-- [x] Fase 2: CLI terminal, trace JSONL, record/replay, promotion gate dev→prod
-- [x] Fase 3: sandbox terisolasi (`bubblewrap` + `prlimit`) & gateway antrean/kuota Qwen
-- [x] Fase 4: eval harness otomatis (`hafs eval`, `hafs compare`, integrasi promotion gate)
-- [x] Fase 5: platform multi-tenant terminal (SQLite store, encrypted BYOK vault, versioning, public fork, API `hafs serve`)
-- [x] Fase 6: ekstensi lengkap — Skills (`SKILL.md`), Modes (`plan`/`build`/`orchestrator` + kustom & dinamis), MCP Client (stdio & HTTP), Sub-Agent (`call_subagent` dengan budget bersama), `edit_file`, dan dokumentasi `README.md` / `TUTORIAL.md`
+## Roadmap Status
+- [x] Phase 0: scope, JSON Schema spec, benchmark script
+- [x] Phase 1: core engine (loop, provider adapter, tool registry, repair loop, circuit breaker, compaction)
+- [x] Phase 2: terminal CLI, JSONL traces, offline record/replay, `dev` -> `prod` Promotion Gate
+- [x] Phase 3: isolated sandbox (`bubblewrap` + `prlimit`) & local Qwen queue/quota gateway
+- [x] Phase 4: automated eval harness (`hafs eval`, `hafs compare`, Promotion Gate integration)
+- [x] Phase 5: multi-tenant terminal platform (SQLite store, encrypted BYOK vault, versioning, public fork, `hafs serve` API)
+- [x] Phase 6: full extensions — Skills (`SKILL.md`), Modes (`plan`/`build`/`orkes`/`orchestrator` + custom & dynamic), MCP Client (stdio & HTTP), built-in MCP Server (`hafs mcp-serve`), Sub-Agents (`call_subagent` with shared budget), `edit_file`, live `/` interactive dropdown (`hafs chat`), and English documentation

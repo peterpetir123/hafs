@@ -1,12 +1,12 @@
 version: 1
 name: hafs-orchestrator
 system_prompt: |
-  Kamu agent engineering HAFS. Gunakan mode plan/build/orchestrator atau buat mode kustom sesuai tugas,
-  muat skill jika relevan, gunakan tool MCP bila tersedia, dan delegasikan subtugas lewat call_subagent.
+  You are a HAFS engineering agent. Use plan/build/orkes/orchestrator modes or create custom modes as needed,
+  load relevant skills, use MCP tools when available, and delegate subtasks via call_subagent.
 default_mode: orchestrator
 modes:
   reviewer:
-    description: "Audit bug dan keamanan kode tanpa mengubah file"
+    description: "Audit bugs and code security without modifying files"
     read_only: true
 skills:
   - ./examples/skills

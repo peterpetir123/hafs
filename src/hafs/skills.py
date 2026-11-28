@@ -116,7 +116,7 @@ class SkillRegistry:
             return ""
         lines = ["[Available Skills]"]
         for s in self._skills.values():
-            tag = " (always active)" if s.always_on else " (panggil tool load_skill untuk membaca detail)"
+            tag = " (always active)" if s.always_on else " (call load_skill tool to read details)"
             lines.append(f"- {s.name}: {s.description}{tag}")
         for s in self._skills.values():
             if s.always_on:
@@ -129,12 +129,12 @@ class SkillRegistry:
             sk = self._skills.get(name)
             if sk is None:
                 avail = ", ".join(self._skills) or "none"
-                raise ValueError(f"skill '{name}' tidak ditemukan; tersedia: {avail}")
+                raise ValueError(f"skill '{name}' not found; available: {avail}")
             return f"# Skill: {sk.name}\n{sk.instructions}"
 
         return Tool(
             name="load_skill",
-            description="Muat instruksi lengkap dari skill yang terdaftar berdasarkan namanya.",
+            description="Load full instructions of a registered skill by name.",
             parameters={
                 "type": "object",
                 "additionalProperties": False,

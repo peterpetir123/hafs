@@ -183,7 +183,7 @@ class PlatformStore:
                     (tenant_id, _sha256(raw_token), _now_iso()),
                 )
             except sqlite3.IntegrityError as exc:
-                raise ValueError(f"tenant '{tenant_id}' sudah ada") from exc
+                raise ValueError(f"tenant '{tenant_id}' already exists") from exc
         return raw_token
 
     def authenticate(self, raw_token: str) -> str | None:
@@ -202,9 +202,9 @@ class PlatformStore:
 
     def set_secret(self, tenant_id: str, name: str, value: str) -> None:
         if not name or not all(c.isalnum() or c in "-_" for c in name):
-            raise ValueError("nama secret tidak valid")
+            raise ValueError("invalid secret name")
         if not value:
-            raise ValueError("nilai secret tidak boleh kosong")
+            raise ValueError("secret value cannot be empty")
         blob = self.vault.encrypt(tenant_id, name, value)
         with self._conn() as con:
             con.execute(
@@ -221,7 +221,7 @@ class PlatformStore:
                 (tenant_id, name),
             ).fetchone()
         if row is None:
-            raise KeyError(f"secret '{name}' tidak ditemukan untuk tenant '{tenant_id}'")
+            raise KeyError(f"secret '{name}' not found for tenant '{tenant_id}'")
         return self.vault.decrypt(tenant_id, name, str(row["ciphertext"]))
 
     def list_secrets(self, tenant_id: str) -> list[dict[str, str]]:
@@ -270,7 +270,7 @@ class PlatformStore:
                     (tenant_id, name, version),
                 ).fetchone()
         if row is None:
-            raise FileNotFoundError(f"harness '{name}' tidak ditemukan untuk tenant '{tenant_id}'")
+            raise FileNotFoundError(f"harness '{name}' not found for tenant '{tenant_id}'")
         return {
             "tenant_id": str(row["tenant_id"]),
             "name": str(row["name"]),
@@ -338,7 +338,7 @@ class PlatformStore:
     ) -> dict[str, Any]:
         src = self.get_harness(src_tenant, src_name, version=src_version)
         if src_tenant != dst_tenant and not src["public"]:
-            raise PermissionError(f"harness '{src_tenant}/{src_name}' bersifat privat dan tidak bisa di-fork")
+            raise PermissionError(f"harness '{src_tenant}/{src_name}' is private and cannot be forked")
         forked_spec = copy.deepcopy(src["spec"])
         if dst_name:
             forked_spec["name"] = dst_name

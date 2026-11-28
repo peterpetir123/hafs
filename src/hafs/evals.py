@@ -50,10 +50,10 @@ class EvalReport:
 def load_eval_suite(path: str | Path) -> dict[str, Any]:
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not data.get("name") or not isinstance(data.get("cases"), list) or not data["cases"]:
-        raise ValueError("eval suite harus berupa YAML mapping dengan 'name' dan daftar 'cases' non-kosong")
+        raise ValueError("eval suite must be a YAML mapping with 'name' and a non-empty 'cases' list")
     for idx, c in enumerate(data["cases"]):
         if not isinstance(c, dict) or not c.get("id") or not c.get("prompt"):
-            raise ValueError(f"eval case #{idx + 1} wajib punya 'id' dan 'prompt'")
+            raise ValueError(f"eval case #{idx + 1} must have 'id' and 'prompt'")
     return data
 
 
@@ -68,23 +68,23 @@ def _check_case(case: dict[str, Any], result) -> tuple[bool, list[str], list[str
 
     for req_tool in case.get("expect_tools") or []:
         if req_tool not in tools_called:
-            failures.append(f"tool '{req_tool}' tidak dipanggil (dipanggil: {tools_called})")
+            failures.append(f"tool '{req_tool}' was not called (called: {tools_called})")
 
     max_steps = case.get("max_steps")
     if max_steps is not None and result.steps > int(max_steps):
-        failures.append(f"steps={result.steps} melebihi max_steps={max_steps}")
+        failures.append(f"steps={result.steps} exceeds max_steps={max_steps}")
 
     max_err = int(case.get("max_tool_errors", 0))
     if tool_errors > max_err:
-        failures.append(f"tool_errors={tool_errors} melebihi batas {max_err}")
+        failures.append(f"tool_errors={tool_errors} exceeds limit {max_err}")
 
     text_lower = (result.final_text or "").lower()
     for sub in case.get("expect_contains") or []:
         if str(sub).lower() not in text_lower:
-            failures.append(f"output tidak mengandung {sub!r}")
+            failures.append(f"output does not contain {sub!r}")
     for sub in case.get("expect_not_contains") or []:
         if str(sub).lower() in text_lower:
-            failures.append(f"output mengandung teks terlarang {sub!r}")
+            failures.append(f"output contains forbidden text {sub!r}")
 
     return len(failures) == 0, failures, tools_called, tool_errors
 
@@ -209,7 +209,7 @@ def compare_evals(dev: EvalReport, prod: EvalReport) -> dict[str, Any]:
         warnings.append(f"spec_hash berbeda antara dev ({dev.spec_hash}) dan prod ({prod.spec_hash})")
     if dev_only_pass:
         warnings.append(
-            f"transfer gap: {len(dev_only_pass)} kasus lulus di dev tapi gagal di prod ({', '.join(dev_only_pass)})"
+            f"transfer gap: {len(dev_only_pass)} case(s) passed in dev but failed in prod ({', '.join(dev_only_pass)})"
         )
 
     return {

@@ -80,7 +80,7 @@ def test_modes_plan_blocks_writes_and_dynamic_create_switch(tmp_path: Path):
     (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
     spec = copy.deepcopy(EXAMPLE_SPEC)
     spec["default_mode"] = "plan"
-    spec["modes"] = {"qa": {"description": "Review dan uji tanpa ubah file", "read_only": True}}
+    spec["modes"] = {"qa": {"description": "Review and test without modifying files", "read_only": True}}
     spec["tools"] = ["read_file", "write_file", "edit_file", "list_dir"]
     spec["permissions"] = {
         "default": "allow",
@@ -129,8 +129,8 @@ def test_modes_plan_blocks_writes_and_dynamic_create_switch(tmp_path: Path):
 
 def test_dynamic_create_mode_cannot_escalate_tools(tmp_path: Path):
     mm = ModeManager.from_spec(EXAMPLE_SPEC, allowed_base_tools={"read_file", "list_dir"})
-    with pytest.raises(ValueError, match="di luar harness"):
-        mm.create_mode("hacker", "Coba tambah bash", tools=["read_file", "bash"])
+    with pytest.raises(ValueError, match="outside harness"):
+        mm.create_mode("hacker", "Try adding bash", tools=["read_file", "bash"])
 
 
 # ---------- MCP (stdio + HTTP) ----------
@@ -320,7 +320,7 @@ def test_cli_init_orchestrator_skill_create_and_mode_list(tmp_path: Path):
     assert cli_main(["init", str(orch_file), "--template", "orchestrator"]) == 0
     assert cli_main(["validate", str(orch_file)]) == 0
     assert cli_main(["validate", str(ROOT / "spec/orchestrator-example.yaml")]) == 0
-    assert cli_main(["skill", "create", "sec-audit", "--description", "Audit keamanan", "--dir", str(tmp_path / "skills")]) == 0
+    assert cli_main(["skill", "create", "sec-audit", "--description", "Security audit", "--dir", str(tmp_path / "skills")]) == 0
     assert (tmp_path / "skills" / "sec-audit" / "SKILL.md").is_file()
     assert cli_main(["mode", "list", "--spec", str(orch_file)]) == 0
 
@@ -344,15 +344,6 @@ def test_mode_orkes_and_interactive_slash_commands(tmp_path: Path, monkeypatch, 
     assert "build" in out
 
     # 3. Test interactive console with slash commands:
-    # Inputs:
-    # - "/" -> shows all features
-    # - "/mode plan" -> switches to plan
-    # - "/tools" -> checks tools in plan (read-only)
-    # - "/mode orkes" -> switches to orkes
-    # - "/modes" -> lists modes
-    # - "/status" -> shows status
-    # - "tes pertanyaan" -> triggers LLM turn
-    # - "/exit" -> exits session
     inputs = iter([
         "/",
         "/mode plan",
@@ -360,7 +351,7 @@ def test_mode_orkes_and_interactive_slash_commands(tmp_path: Path, monkeypatch, 
         "/mode orkes",
         "/modes",
         "/status",
-        "tes pertanyaan",
+        "test question",
         "/exit",
     ])
     monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
@@ -369,19 +360,19 @@ def test_mode_orkes_and_interactive_slash_commands(tmp_path: Path, monkeypatch, 
         def __init__(self):
             self.model = "mock-model"
         def complete(self, messages, tools, tool_choice="auto"):
-            return Response(content="jawaban sukses dari agent")
+            return Response(content="successful answer from agent")
 
     monkeypatch.setattr("hafs.cli.build_provider", lambda *args, **kwargs: MockProvider())
 
     assert cli_main(["chat", str(orkes_yaml), "--workspace", str(tmp_path)]) == 0
     captured = capsys.readouterr().out
-    assert "FITUR & COMMANDS HAFS" in captured
-    assert "Beralih ke 'plan'" in captured
-    assert "Beralih ke 'orkes'" in captured
-    assert "Daftar Mode" in captured
-    assert "Status Harness" in captured
-    assert "jawaban sukses dari agent" in captured
-    assert "Sampai jumpa!" in captured
+    assert "HAFS FEATURES & COMMANDS" in captured
+    assert "Switched to 'plan'" in captured
+    assert "Switched to 'orkes'" in captured
+    assert "Available Modes" in captured
+    assert "Harness Status" in captured
+    assert "successful answer from agent" in captured
+    assert "Goodbye!" in captured
 
 
 def test_live_slash_dropdown_state_and_shortcuts(tmp_path: Path, monkeypatch, capsys):
@@ -442,9 +433,9 @@ def test_live_slash_dropdown_state_and_shortcuts(tmp_path: Path, monkeypatch, ca
     monkeypatch.setattr("hafs.cli.build_provider", lambda *args, **kwargs: MockProvider())
     assert cli_main(["chat", str(ROOT / "spec/orchestrator-example.yaml"), "--workspace", str(ROOT)]) == 0
     out = capsys.readouterr().out
-    assert "Beralih ke 'plan'" in out
-    assert "Beralih ke 'build'" in out
-    assert "Beralih ke 'orkes'" in out
+    assert "Switched to 'plan'" in out
+    assert "Switched to 'build'" in out
+    assert "Switched to 'orkes'" in out
     assert "code-reviewer" in out
     assert "calc:" in out and "mcp__calc__add" in out
 
@@ -541,7 +532,7 @@ def test_hafs_skill_and_builtin_mcp_server_end_to_end(tmp_path: Path):
         sk_res = json.loads(
             client.call_tool(
                 "hafs_create_skill",
-                {"name": "rust-review", "description": "Audit kode Rust", "dir": "skills"},
+                {"name": "rust-review", "description": "Audit Rust code", "dir": "skills"},
             )
         )
         assert (tmp_path / "skills" / "rust-review" / "SKILL.md").is_file()

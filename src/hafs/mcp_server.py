@@ -24,44 +24,44 @@ MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "hafs_init_harness",
         "description": (
-            "Buat file spesifikasi harness YAML baru (basic atau orchestrator/orkes dengan "
-            "mode plan/build/orkes, skills, mcp_servers, subagents, permissions, dan limits)."
+            "Create a new declarative harness YAML spec (basic, orchestrator, or orkes with "
+            "plan/build/orkes modes, skills, mcp_servers, subagents, permissions, and limits)."
         ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "required": ["path"],
             "properties": {
-                "path": {"type": "string", "minLength": 1, "description": "Path file YAML output (mis. my-agent.yaml)"},
-                "name": {"type": "string", "minLength": 1, "description": "Nama harness (huruf kecil/angka/-/_)"},
+                "path": {"type": "string", "minLength": 1, "description": "Output YAML path (e.g. my-agent.yaml)"},
+                "name": {"type": "string", "minLength": 1, "description": "Harness name (lowercase letters/digits/-/_)"},
                 "template": {"type": "string", "enum": ["basic", "orchestrator", "orkes"], "default": "orchestrator"},
-                "system_prompt": {"type": "string", "description": "System prompt khusus untuk harness"},
-                "default_mode": {"type": "string", "description": "Mode awal (plan, build, orkes, orchestrator, atau kustom)"},
+                "system_prompt": {"type": "string", "description": "Custom system prompt for the harness"},
+                "default_mode": {"type": "string", "description": "Initial mode (plan, build, orkes, orchestrator, or custom)"},
                 "custom_modes": {
                     "type": "object",
-                    "description": "Map nama_mode -> {description, read_only?, tools?, system_prompt?}",
+                    "description": "Map of mode_name -> {description, read_only?, tools?, system_prompt?}",
                 },
                 "skills": {
                     "type": "array",
-                    "description": "Daftar path folder/SKILL.md atau skill inline {name, description, instructions}",
+                    "description": "List of folder/SKILL.md paths or inline skills {name, description, instructions}",
                 },
                 "mcp_servers": {
                     "type": "object",
-                    "description": "Konfigurasi MCP server {nama: {command: [...]} atau {url: ...}}",
+                    "description": "MCP server config {name: {command: [...]} or {url: ...}}",
                 },
                 "tools": {
                     "type": "array",
                     "items": {"type": "string"},
-                    "description": "Daftar tool bawaan yang diaktifkan",
+                    "description": "List of enabled built-in tools",
                 },
-                "subagents_enabled": {"type": "boolean", "description": "Aktifkan delegasi call_subagent"},
-                "force": {"type": "boolean", "default": False, "description": "Timpa file jika sudah ada"},
+                "subagents_enabled": {"type": "boolean", "description": "Enable call_subagent delegation"},
+                "force": {"type": "boolean", "default": False, "description": "Overwrite file if it already exists"},
             },
         },
     },
     {
         "name": "hafs_validate_harness",
-        "description": "Validasi file spec YAML harness terhadap JSON Schema HAFS dan kembalikan ringkasan hash, tools, modes, skills, dan MCP.",
+        "description": "Validate a harness YAML spec against the HAFS JSON Schema and return hash, tools, modes, skills, and MCP summary.",
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
@@ -73,7 +73,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "hafs_create_skill",
-        "description": "Buat folder skill baru berisi SKILL.md yang siap dipasang pada harness pengguna.",
+        "description": "Create a new skill folder containing SKILL.md ready to attach to a user's harness.",
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
@@ -81,26 +81,26 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "name": {"type": "string", "minLength": 1},
                 "description": {"type": "string", "minLength": 1},
-                "instructions": {"type": "string", "description": "Instruksi markdown lengkap untuk skill"},
-                "dir": {"type": "string", "default": "skills", "description": "Direktori induk skills"},
+                "instructions": {"type": "string", "description": "Full markdown instructions for the skill"},
+                "dir": {"type": "string", "default": "skills", "description": "Parent skills directory"},
                 "force": {"type": "boolean", "default": False},
             },
         },
     },
     {
         "name": "hafs_list_modes",
-        "description": "Lihat daftar semua mode bawaan (plan, build, orkes, orchestrator) dan mode kustom dari spec YAML.",
+        "description": "List all built-in modes (plan, build, orkes, orchestrator) and custom modes from a YAML spec.",
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "spec_path": {"type": "string", "description": "Opsional: path spec YAML untuk ikut menampilkan mode kustom"},
+                "spec_path": {"type": "string", "description": "Optional: YAML spec path to include custom modes"},
             },
         },
     },
     {
         "name": "hafs_check_promotion",
-        "description": "Jalankan Promotion Gate untuk memeriksa apakah harness sudah lulus dev-run dan aman dipromosikan ke profil prod (BYOK).",
+        "description": "Run the Promotion Gate to check whether a harness passed dev and is safe to promote to prod (BYOK).",
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
@@ -116,7 +116,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "hafs_replay_trace",
-        "description": "Putar ulang trace JSONL secara offline (0 token LLM) terhadap spec YAML saat ini untuk menguji perubahan permissions/mode/tools.",
+        "description": "Replay a JSONL trace offline (0 LLM tokens) against the current YAML spec to test permission/mode/tool changes.",
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
@@ -133,7 +133,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "hafs_get_schema",
-        "description": "Ambil JSON Schema lengkap harness.schema.json agar agent mengetahui semua field YAML yang valid.",
+        "description": "Return the full harness.schema.json specification so an agent knows every valid YAML field.",
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
@@ -152,7 +152,7 @@ def _handle_tool_call(name: str, args: dict[str, Any], *, workspace: Path) -> di
     if name == "hafs_init_harness":
         target = _resolve_path(str(args["path"]), workspace)
         if target.exists() and not args.get("force", False):
-            raise FileExistsError(f"File sudah ada: {target} (kirim force=true untuk menimpa)")
+            raise FileExistsError(f"File already exists: {target} (pass force=true to overwrite)")
 
         tpl = str(args.get("template") or "orchestrator")
         is_orch = tpl in ("orchestrator", "orkes")
@@ -162,10 +162,10 @@ def _handle_tool_call(name: str, args: dict[str, Any], *, workspace: Path) -> di
             "system_prompt": str(
                 args.get("system_prompt")
                 or (
-                    "Kamu agent engineering di terminal. Gunakan mode yang tepat (plan, build, orkes, atau mode kustom), "
-                    "muat skill bila tersedia, dan delegasikan subtugas lewat call_subagent."
+                    "You are a terminal engineering agent. Use the appropriate mode (plan, build, orkes, or custom), "
+                    "load skills when relevant, and delegate subtasks via call_subagent."
                     if is_orch
-                    else "Kamu asisten coding di terminal. Gunakan tool yang tersedia untuk memeriksa file sebelum menjawab."
+                    else "You are a terminal coding assistant. Use the available tools to inspect files before answering."
                 )
             ),
             "tools": list(
@@ -222,7 +222,7 @@ def _handle_tool_call(name: str, args: dict[str, Any], *, workspace: Path) -> di
         elif is_orch:
             spec_obj["modes"] = {
                 "reviewer": {
-                    "description": "Audit keamanan dan kualitas kode secara read-only tanpa mengubah file",
+                    "description": "Read-only code quality and security audit without modifying files",
                     "read_only": True,
                 }
             }
@@ -272,11 +272,11 @@ def _handle_tool_call(name: str, args: dict[str, Any], *, workspace: Path) -> di
     if name == "hafs_create_skill":
         s_name = str(args["name"]).strip()
         desc = str(args["description"]).strip()
-        instructions = str(args.get("instructions") or f"# {s_name}\n\nLangkah kerja untuk {desc}.\n")
+        instructions = str(args.get("instructions") or f"# {s_name}\n\nWorkflow instructions for {desc}.\n")
         base_dir = _resolve_path(str(args.get("dir") or "skills"), workspace)
         target = base_dir / s_name / "SKILL.md"
         if target.exists() and not args.get("force", False):
-            raise FileExistsError(f"Skill sudah ada: {target} (kirim force=true untuk menimpa)")
+            raise FileExistsError(f"Skill already exists: {target} (pass force=true to overwrite)")
         target.parent.mkdir(parents=True, exist_ok=True)
         body = f"---\nname: {s_name}\ndescription: {desc}\n---\n\n{instructions.rstrip()}\n"
         target.write_text(body, encoding="utf-8")
@@ -349,7 +349,7 @@ def _handle_tool_call(name: str, args: dict[str, Any], *, workspace: Path) -> di
     if name == "hafs_get_schema":
         return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
 
-    raise KeyError(f"Tool MCP tidak dikenal: {name}")
+    raise KeyError(f"Unknown MCP tool: {name}")
 
 
 def _reply(req_id: Any, *, result: Any = None, error: dict[str, Any] | None = None) -> None:

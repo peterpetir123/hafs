@@ -1,31 +1,31 @@
 # HAFS — Harness Agent From Scratch
 
-Platform terminal untuk merancang, menguji, mengevaluasi, dan menjalankan **harness agent** deklaratif (YAML).
+A terminal-first platform for designing, testing, evaluating, and running **declarative AI agent harnesses (YAML)** — plus a built-in **Agent Skill (`SKILL.md`) & MCP Server (`hafs mcp-serve`)** so any AI coding agent can build custom harnesses for its users.
 
-## Kenapa HAFS
-Merekayasa harness agent itu boros token. HAFS memisahkan profil model menjadi:
-- **`dev`** — model lokal gratis (mis. Qwen 3.5-9B lewat `llama-server` / vLLM / Ollama + `hafs gateway`) untuk iterasi struktur loop, tool, mode, skill, MCP, izin, dan batas.
-- **`prod`** — LLM API pilihan Anda (BYOK lewat `secret://...`) yang **diblokir otomatis oleh Promotion Gate** sampai spec terbaru lulus run `dev` bersih.
+## Why HAFS
+Engineering an agent harness burns API tokens fast. HAFS splits model profiles into two stages:
+- **`dev`** — a free local model (e.g., Qwen 3.5-9B via `llama-server` / vLLM / Ollama + `hafs gateway`) to iterate on loop logic, tools, modes, skills, MCP servers, permissions, and limits at zero API cost.
+- **`prod`** — your chosen paid LLM API (BYOK via `secret://...`), **automatically blocked by the Promotion Gate** until the latest spec passes a clean `dev` run.
 
-## Fitur lengkap
-- **Harness Spec v1** (`spec/harness.schema.json`): YAML tervalidasi dengan profil `dev`/`prod`, aturan budget keras untuk model berbayar, dan larangan API key inline.
-- **Engine inti** (`src/hafs/engine.py`): agent loop, repair loop (JSON/argumen rusak tidak crash), circuit breaker (`repeat_call_limit`, `repeat_error_limit`), batas langkah/token/USD, dan context compaction (`none` / `truncate` / `summarize`).
-- **Tool bawaan & sandbox** (`src/hafs/tools.py`, `src/hafs/sandbox.py`): `read_file`, `write_file`, `edit_file`, `list_dir`, `grep`, serta `bash` di dalam Linux namespace sandbox (`bubblewrap` + `prlimit`, tanpa jaringan, tanpa `/home`/`/etc/passwd`, env bersih).
-- **Modes** (`src/hafs/modes.py`): mode default `plan` (read-only), `build`, dan `orkes` (`orchestrator`), plus mode kustom berbasis deskripsi kegunaan (via YAML, `--define-mode`, atau dibuat/dipindah langsung oleh agent lewat `create_mode` & `switch_mode` tanpa eskalasi izin).
-- **Live Interactive Console** (`src/hafs/prompt_ui.py`): jalankan `hafs chat <spec.yaml>` lalu tekan **`/`** — dropdown pilihan fitur (`/plan`, `/build`, `/orkes`, `/mode`, `/modes`, `/tools`, `/skills`, `/mcp`, `/subagent`, `/status`, `/clear`, `/exit`) langsung muncul secara *real-time* ala OpenCode/Hermes.
-- **Skills** (`src/hafs/skills.py`): progressive disclosure dari `SKILL.md` (frontmatter YAML) atau inline, dimuat sesuai kebutuhan lewat tool `load_skill`.
-- **MCP Client & Built-in MCP Server** (`src/hafs/mcp.py`, `src/hafs/mcp_server.py`): stdlib JSON-RPC 2.0 (stdio & HTTP) untuk terhubung ke MCP eksternal (`mcp__<server>__<tool>`), **sekaligus** menyediakan `hafs mcp-serve` agar agent lain (Claude Code, OpenCode, Antigravity, Hermes, Cursor) bisa memakai HAFS sebagai **Skill + MCP** untuk membangun harness pengguna.
-- **Sub-Agent** (`src/hafs/subagent.py`): tool `call_subagent` dengan batas kedalaman (`max_depth`), batas jumlah panggilan (`max_calls`), dan pembukuan token/budget bersama dengan run induk.
-- **Trace, Replay & Eval** (`src/hafs/trace.py`, `src/hafs/evals.py`, `src/hafs/promotion.py`): simpan trace JSONL, `hafs replay` offline (0 panggilan LLM), `hafs eval`, `hafs compare` (deteksi transfer gap `dev` vs `prod`), dan `hafs promote`.
-- **Gateway & Platform Multi-Tenant** (`src/hafs/gateway.py`, `src/hafs/store.py`, `src/hafs/server.py`): antrean/kuota inferensi lokal, SQLite store berversi + galeri fork publik, vault BYOK terenkripsi AES-256 + HMAC-SHA256 terikat tenant, dan API `hafs serve`.
+## Features
+- **Declarative Harness Spec v1** (`spec/harness.schema.json`): JSON Schema-validated YAML with `dev`/`prod` profiles, hard budget caps for paid models, and a strict ban on inline API keys.
+- **Core Engine** (`src/hafs/engine.py`): agent loop, repair loop (malformed JSON/args self-recover instead of crashing), circuit breaker (`repeat_call_limit`, `repeat_error_limit`), step/token/USD caps, and context compaction (`none` / `truncate` / `summarize`).
+- **Built-in Tools & Sandbox** (`src/hafs/tools.py`, `src/hafs/sandbox.py`): `read_file`, `write_file`, `edit_file`, `list_dir`, `grep`, and `bash` inside a Linux namespace sandbox (`bubblewrap` + `prlimit`, no network, no `/home` or `/etc/passwd`, clean environment).
+- **Modes** (`src/hafs/modes.py`): built-in `plan` (read-only), `build`, and `orkes` (`orchestrator`) modes, plus description-driven custom modes (via YAML, `--define-mode`, or created/switched dynamically at runtime via `create_mode` & `switch_mode` without privilege escalation).
+- **Live Interactive Console** (`src/hafs/prompt_ui.py`): run `hafs chat <spec.yaml>` and press **`/`** — a real-time dropdown menu (`/plan`, `/build`, `/orkes`, `/mode`, `/modes`, `/tools`, `/skills`, `/mcp`, `/subagent`, `/status`, `/clear`, `/exit`) opens immediately underneath the prompt.
+- **Skills** (`src/hafs/skills.py`): progressive disclosure from `SKILL.md` (YAML frontmatter) or inline definitions, loaded on demand via `load_skill`.
+- **MCP Client & Built-in MCP Server** (`src/hafs/mcp.py`, `src/hafs/mcp_server.py`): zero-dependency stdlib JSON-RPC 2.0 (stdio & HTTP) to consume external MCP tools (`mcp__<server>__<tool>`), **plus** `hafs mcp-serve` so external agents (Claude Code, OpenCode, Antigravity, Hermes, Cursor) can use HAFS as a **Skill + MCP Server** to build custom user harnesses.
+- **Sub-Agents** (`src/hafs/subagent.py`): `call_subagent` tool with depth cap (`max_depth`), call cap (`max_calls`), and shared token/USD budget accounting with the parent run.
+- **Trace, Offline Replay & Evals** (`src/hafs/trace.py`, `src/hafs/evals.py`, `src/hafs/promotion.py`): JSONL trace recording, `hafs replay` offline (0 LLM calls), `hafs eval`, `hafs compare` (`dev` vs `prod` transfer gap), and `hafs promote`.
+- **Gateway & Multi-Tenant Platform** (`src/hafs/gateway.py`, `src/hafs/store.py`, `src/hafs/server.py`): local inference queue/quota gateway, versioned SQLite store + public fork gallery, tenant-bound AES-256 + HMAC-SHA256 BYOK secret vault, and `hafs serve` HTTP API.
 
-## Persyaratan
+## Requirements
 - Python `>= 3.11`
-- Linux dengan `bubblewrap` (`bwrap`) dan `util-linux` (`prlimit`) jika memakai tool `bash` sandboxed
-- `openssl` jika memakai vault secret multi-tenant (`hafs secret` / `hafs serve`)
-- Server inferensi lokal OpenAI-compatible (`llama-server`, vLLM, atau Ollama) untuk profil `dev`
+- Linux with `bubblewrap` (`bwrap`) and `util-linux` (`prlimit`) when using the sandboxed `bash` tool
+- `openssl` when using the multi-tenant encrypted secret vault (`hafs secret` / `hafs serve`)
+- An OpenAI-compatible local inference server (`llama-server`, vLLM, or Ollama) for the `dev` profile
 
-## Instalasi & Quickstart
+## Installation & Quickstart
 
 ```bash
 git clone https://github.com/peterpetir123/hafs.git
@@ -34,21 +34,21 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 
-# Buat harness baru (basic, orchestrator, atau orkes dengan modes + subagents)
+# Create a new harness (basic, orchestrator, or orkes with modes + sub-agents)
 hafs init my-harness.yaml --template orkes
 hafs validate my-harness.yaml
 hafs mode list --spec my-harness.yaml
 
-# Konsol interaktif (ketik '/' untuk langsung memunculkan popup fitur)
+# Interactive console (press '/' to immediately open the live feature dropdown)
 hafs chat my-harness.yaml
 
-# Jalankan seluruh test suite
+# Run the full test suite
 pytest -v
 ```
 
-## Pakai HAFS sebagai Skill + MCP di Agent Anda
+## Use HAFS as a Skill + MCP Server in Your Agent
 
-Repo ini sudah menyertakan **[`SKILL.md`](SKILL.md)** dan MCP Server bawaan (**`hafs mcp-serve`**) sehingga agent AI apa pun (Claude Code, OpenCode, Antigravity, Hermes, Cursor) bisa langsung membuat, memvalidasi, menguji, dan mempromosikan harness kustom milik pengguna:
+This repository ships with **[`SKILL.md`](SKILL.md)** and a built-in stdio MCP Server (**`hafs mcp-serve`**) so any AI agent (Claude Code, OpenCode, Antigravity, Hermes, Cursor) can scaffold, validate, test, and promote custom user harnesses directly:
 
 ```json
 {
@@ -61,9 +61,9 @@ Repo ini sudah menyertakan **[`SKILL.md`](SKILL.md)** dan MCP Server bawaan (**`
 }
 ```
 
-Tools MCP yang diekspos: `hafs_get_schema`, `hafs_init_harness`, `hafs_validate_harness`, `hafs_create_skill`, `hafs_list_modes`, `hafs_replay_trace`, dan `hafs_check_promotion`.
+Exposed MCP tools: `hafs_get_schema`, `hafs_init_harness`, `hafs_validate_harness`, `hafs_create_skill`, `hafs_list_modes`, `hafs_replay_trace`, and `hafs_check_promotion`.
 
-Panduan langkah demi langkah lengkap tersedia di [TUTORIAL.md](TUTORIAL.md) dan [SKILL.md](SKILL.md).
+See [TUTORIAL.md](TUTORIAL.md) and [SKILL.md](SKILL.md) for full step-by-step guides.
 
-## Lisensi
+## License
 [Apache-2.0](LICENSE)

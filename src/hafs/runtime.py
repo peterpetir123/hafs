@@ -58,7 +58,7 @@ def open_runtime(
         for srv_name, cfg in (spec.get("mcp_servers") or {}).items():
             if "command" in cfg:
                 raise PermissionError(
-                    f"mcp_servers.{srv_name} menggunakan stdio 'command' yang dinonaktifkan pada server multi-tenant"
+                    f"mcp_servers.{srv_name} uses stdio 'command' which is disabled on multi-tenant servers"
                 )
 
     mcp_manager = (

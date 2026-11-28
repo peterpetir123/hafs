@@ -59,15 +59,15 @@ class SubagentBudget:
     def reserve_call(self) -> tuple[int, float | None]:
         with self._lock:
             if self.calls_used >= self.max_calls:
-                raise RuntimeError(f"batas panggilan sub-agent tercapai ({self.max_calls})")
+                raise RuntimeError(f"sub-agent call limit reached ({self.max_calls})")
             rem_tokens = self.max_tokens - self.tokens_used
             if rem_tokens <= 0:
-                raise RuntimeError("sisa token run induk sudah habis; sub-agent ditolak")
+                raise RuntimeError("parent run token budget exhausted; sub-agent rejected")
             rem_budget: float | None = None
             if self.budget_usd is not None:
                 rem_budget = self.budget_usd - self.cost_used
                 if rem_budget <= 0:
-                    raise RuntimeError("sisa budget USD run induk sudah habis; sub-agent ditolak")
+                    raise RuntimeError("parent run USD budget exhausted; sub-agent rejected")
             self.calls_used += 1
             return rem_tokens, rem_budget
 
@@ -90,7 +90,7 @@ def make_subagent_tool(
 
     def _call_subagent(args: dict[str, Any]) -> str:
         if depth >= config.max_depth:
-            raise PermissionError(f"kedalaman sub-agent maksimum ({config.max_depth}) tercapai")
+            raise PermissionError(f"maximum sub-agent depth ({config.max_depth}) reached")
 
         task = str(args["task"])
         target_mode = str(args.get("mode") or "build")
@@ -100,7 +100,7 @@ def make_subagent_tool(
 
         if mode_manager.get(target_mode) is None:
             avail = ", ".join(mode_manager.names())
-            raise ValueError(f"mode sub-agent '{target_mode}' tidak dikenal; tersedia: {avail}")
+            raise ValueError(f"unknown sub-agent mode '{target_mode}'; available: {avail}")
 
         budget.reserve_call()
 
@@ -127,7 +127,7 @@ def make_subagent_tool(
 
         child_res = run_fn(
             child_spec,
-            f"[Peran sub-agent: {role}]\n{task}",
+            f"[Sub-agent role: {role}]\n{task}",
             provider=provider,
             registry=child_reg,
             gate=gate,
@@ -155,14 +155,14 @@ def make_subagent_tool(
             f"[subagent role={role} mode={target_mode} status={child_res.status} "
             f"steps={child_res.steps} tokens={child_res.total_tokens}]"
         )
-        body = child_res.final_text or (f"stop_reason: {child_res.stop_reason}" if child_res.stop_reason else "(kosong)")
+        body = child_res.final_text or (f"stop_reason: {child_res.stop_reason}" if child_res.stop_reason else "(empty)")
         return f"{header}\n{body}"
 
     return Tool(
         name="call_subagent",
         description=(
-            "Delegasikan subtugas fokus ke sub-agent terisolasi dengan mode tertentu "
-            "(plan, build, orchestrator, atau mode kustom yang sudah dibuat)."
+            "Delegate a focused subtask to an isolated sub-agent in a specific mode "
+            "(plan, build, orkes, orchestrator, or any custom mode)."
         ),
         parameters={
             "type": "object",

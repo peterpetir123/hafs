@@ -336,8 +336,8 @@ def run(
             elif mode_manager is not None and active_reg.has(tc.name) and tc.name not in allowed_set:
                 error_kind = "mode_restricted"
                 output = (
-                    f"ERROR (mode_restricted): tool '{tc.name}' tidak diizinkan pada mode "
-                    f"'{mode_manager.active_name}'. Gunakan switch_mode terlebih dahulu jika perlu."
+                    f"ERROR (mode_restricted): tool '{tc.name}' is not allowed in mode "
+                    f"'{mode_manager.active_name}'. Use switch_mode first if needed."
                 )
             else:
                 args = tc.arguments or {}

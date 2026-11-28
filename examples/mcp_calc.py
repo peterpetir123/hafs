@@ -8,7 +8,7 @@ import sys
 TOOLS = [
     {
         "name": "add",
-        "description": "Jumlahkan dua angka (a + b).",
+        "description": "Add two numbers (a + b).",
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
@@ -18,7 +18,7 @@ TOOLS = [
     },
     {
         "name": "multiply",
-        "description": "Kalikan dua angka (a * b).",
+        "description": "Multiply two numbers (a * b).",
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,

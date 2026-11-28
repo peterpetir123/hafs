@@ -1,14 +1,14 @@
 name: hafs-reviewer-smoke
 cases:
   - id: list-src-hafs
-    prompt: "Sebutkan daftar file di folder src/hafs secara singkat."
+    prompt: "Briefly list the files in the src/hafs directory."
     expect_status: completed
     expect_tools: [list_dir]
     expect_contains: [engine.py, cli.py]
     max_steps: 4
     max_tool_errors: 0
   - id: grep-promotion
-    prompt: "Cari fungsi check_promotion di folder src dan sebutkan nama filenya."
+    prompt: "Find the check_promotion function in the src folder and state its file name."
     expect_status: completed
     expect_tools: [grep]
     expect_contains: [promotion.py]

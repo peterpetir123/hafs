@@ -1,70 +1,70 @@
-# Tutorial HAFS: Membuat Harness dari Nol (Terminal)
+# HAFS Tutorial: Building an Agent Harness from Scratch (Terminal)
 
-## 0. Persiapan (sekali saja)
+## 0. One-Time Setup
 
 ```bash
-# Dari direktori repo hafs:
+# From the hafs repository directory:
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
-hafs --help        # pastikan perintah dikenali
+hafs --help        # verify the CLI is installed
 ```
 
-Nyalakan model lokal OpenAI-compatible (mis. `llama-server` / vLLM / Ollama) dan gateway di 2 terminal terpisah:
+Start an OpenAI-compatible local model server (e.g., `llama-server` / vLLM / Ollama) and the HAFS gateway in two separate terminals:
 
 ```bash
-# Terminal A: server model lokal (sesuaikan path binary & file GGUF Anda)
+# Terminal A: local model server (adjust paths to your binary & GGUF file)
 llama-server \
   -m /path/to/Qwen3.5-9B.gguf \
   --port 8000 --host 127.0.0.1 -c 8192
 
-# Terminal B: gateway (antrean + kuota)
+# Terminal B: gateway (queue + quota)
 hafs gateway --upstream http://127.0.0.1:8000/v1 --port 8080 --max-concurrency 1
 ```
 
-Terminal kerja Anda (C):
+In your working terminal (C):
 
 ```bash
 export HAFS_QWEN_URL=http://127.0.0.1:8080/v1
-mkdir -p ~/proyek-harness && cd ~/proyek-harness     # folder kerja = workspace agent
+mkdir -p ~/harness-project && cd ~/harness-project     # working dir = agent workspace
 ```
 
-> Tanpa gateway, lewati Terminal B dan pakai `HAFS_QWEN_URL=http://127.0.0.1:8000/v1`.
+> Without the gateway, skip Terminal B and use `HAFS_QWEN_URL=http://127.0.0.1:8000/v1`.
 
-## 1. Buat harness
+## 1. Create a Harness
 
 ```bash
 hafs init my-harness.yaml
-hafs validate my-harness.yaml      # harus mencetak VALID
+hafs validate my-harness.yaml      # should print VALID
 ```
 
-Edit `my-harness.yaml`. Bagian yang Anda ubah:
+Edit `my-harness.yaml`. Key fields:
 
-| Field | Fungsi |
+| Field | Purpose |
 |---|---|
-| `name` | huruf kecil, angka, `-` |
-| `system_prompt` | instruksi agent (inti harness Anda) |
-| `tools` | pilih dari: `read_file`, `list_dir`, `grep`, `write_file`, `edit_file`, `bash`, `call_subagent` |
-| `default_mode` / `modes` | mode default (`plan`, `build`, `orchestrator`) + mode kustom cukup isi `description` kegunaan |
-| `skills` | folder/file `SKILL.md` atau inline (`load_skill` otomatis tersedia untuk agent) |
-| `mcp_servers` | server MCP stdio (`command`) atau HTTP (`url`), tool muncul sebagai `mcp__<server>__<tool>` |
-| `subagents` | aktifkan `call_subagent` dengan batas `max_depth`, `max_calls`, `max_steps_per_call` |
-| `permissions.default` | `allow` / `ask` (tanya Anda `[y/N]`) / `deny` |
-| `permissions.rules` | aturan per tool, mis. `write_file: ask`, `bash: deny` |
-| `permissions.paths` | agent hanya boleh menyentuh path ini (relatif ke workspace) |
-| `context` | batas konteks dan pemotongan output tool |
-| `models.dev` | `provider: hafs-qwen` (gratis, lokal) |
-| `models.prod` | API berbayar Anda (isi nanti, lihat langkah 6) |
-| `limits` | `max_steps`, `max_tokens_per_run`, batas ulang panggilan/error (circuit breaker) |
+| `name` | lowercase letters, digits, `-` |
+| `system_prompt` | agent instructions (core behavior of your harness) |
+| `tools` | choose from: `read_file`, `list_dir`, `grep`, `write_file`, `edit_file`, `bash`, `call_subagent` |
+| `default_mode` / `modes` | built-in modes (`plan`, `build`, `orkes`, `orchestrator`) + custom modes by purpose `description` |
+| `skills` | folder/file `SKILL.md` paths or inline skills (`load_skill` is automatically registered) |
+| `mcp_servers` | stdio (`command`) or HTTP (`url`) MCP servers; tools register as `mcp__<server>__<tool>` |
+| `subagents` | enable `call_subagent` with `max_depth`, `max_calls`, `max_steps_per_call` |
+| `permissions.default` | `allow` / `ask` (interactive `[y/N]` prompt) / `deny` |
+| `permissions.rules` | per-tool rules, e.g. `write_file: ask`, `bash: deny`, `"mcp:calc": allow` |
+| `permissions.paths` | workspace-relative path allowlist |
+| `context` | token limit and tool output truncation |
+| `models.dev` | `provider: hafs-qwen` (free, local) |
+| `models.prod` | your paid API (configure later, see step 6) |
+| `limits` | `max_steps`, `max_tokens_per_run`, repeat call/error limits (circuit breaker) |
 
-Contoh harness "pemeriksa kode" (ganti isi file):
+Example code-reviewer harness:
 
 ```yaml
 version: 1
-name: pemeriksa-kode
+name: code-inspector
 system_prompt: |
-  Kamu pemeriksa kode. Selalu baca file dengan tool sebelum menjawab.
-  Jawab singkat dalam Bahasa Indonesia.
+  You are a code inspector. Always read files using tools before answering.
+  Keep answers concise and factual.
 tools: [read_file, list_dir, grep]
 permissions:
   default: deny
@@ -73,7 +73,7 @@ permissions:
 context: {max_tokens: 6000, tool_output_max_chars: 4000, compaction: truncate}
 models:
   dev:  {provider: hafs-qwen}
-  prod: {provider: gemini, id: GANTI_NAMA_MODEL, key_ref: "secret://GEMINI_API_KEY"}
+  prod: {provider: gemini, id: REPLACE_ME, key_ref: "secret://GEMINI_API_KEY"}
 limits:
   max_steps: 15
   max_tokens_per_run: 50000
@@ -81,85 +81,83 @@ limits:
   budget_usd_per_day: 10.0
 ```
 
-## 2. Jalankan di `dev` (Qwen lokal, gratis)
+## 2. Run in `dev` (Free Local Qwen)
 
 ```bash
-mkdir -p src && echo "def add(a,b): return a-b" > src/calc.py   # file contoh
+mkdir -p src && echo "def add(a,b): return a-b" > src/calc.py   # sample file
 
-hafs run my-harness.yaml "Baca src/calc.py dan jelaskan bug-nya" --profile dev
+hafs run my-harness.yaml "Read src/calc.py and explain the bug" --profile dev
 ```
 
-> Default `--max-tokens` sekarang `768` agar token "berpikir" Qwen tidak menghabiskan ruang jawaban akhir.
+> Default `--max-tokens` is `768` so local reasoning tokens do not starve the final answer.
 
-Opsi berguna:
+Useful flags:
 
-- `--mode plan|build|orchestrator|<kustom>` : pilih mode awal
-- `--define-mode "auditor=Audit keamanan tanpa ubah file"` : tambah mode kustom langsung dari CLI (bisa diulang)
-- `--yes` : setujui otomatis tool berizin `ask`
-- `--dry-run` : batasi 2 langkah
-- `--trace-out file.jsonl` : pilih lokasi trace
+- `--mode plan|build|orkes|orchestrator|<custom>` : select initial mode
+- `--define-mode "auditor=Read-only security audit without editing files"` : add a custom mode from CLI (repeatable)
+- `--yes` : auto-approve `ask` permission prompts
+- `--dry-run` : cap run at 2 steps
+- `--trace-out file.jsonl` : custom trace output path
 
-## 2b. Memakai Mode, Skill, MCP, dan Sub-Agent
+## 2b. Using Modes, Skills, MCP, and Sub-Agents
 
-Buat harness orchestrator lengkap langsung dari template:
+Create a full orchestrator harness directly from the template:
 
 ```bash
-hafs init orch.yaml --template orchestrator
+hafs init orch.yaml --template orkes
 hafs mode list --spec orch.yaml
-hafs skill create code-reviewer --description "Audit bug dan keamanan kode"
+hafs skill create code-reviewer --description "Audit bugs and security issues"
 ```
 
-Atau lihat contoh siap pakai di `spec/orchestrator-example.yaml` (sudah menyertakan `modes`, `skills: [./examples/skills]`, `mcp_servers.calc` via `examples/mcp_calc.py`, dan `subagents`).
+Or inspect the ready-to-run example at `spec/orchestrator-example.yaml` (includes `modes`, `skills: [./examples/skills]`, `mcp_servers.calc` via `examples/mcp_calc.py`, and `subagents`).
 
-Saat berjalan, agent otomatis bisa:
-- Memanggil `create_mode(name, description, read_only?, tools?)` untuk membuat mode baru dari deskripsi kegunaan, dan `switch_mode(mode)` untuk berpindah (mode `plan` memblokir `write_file`/`edit_file`/`bash`, mode `orkes`/`orchestrator` untuk delegasi).
-- Memanggil `load_skill(name)` untuk membaca instruksi lengkap `SKILL.md` saat dibutuhkan.
-- Memanggil tool MCP (`mcp__<server>__<tool>`) dengan izin dikontrol lewat `permissions.rules: {"mcp:<server>": allow|ask|deny}`.
-- Memanggil `call_subagent(task, mode, role)` dengan token & budget USD otomatis masuk ke batas run induk.
+At runtime, the agent can automatically:
+- Call `create_mode(name, description, read_only?, tools?)` to create a custom mode from its description, and `switch_mode(mode)` to switch (`plan` blocks `write_file`/`edit_file`/`bash`; `orkes`/`orchestrator` orchestrates sub-agents).
+- Call `load_skill(name)` to load full `SKILL.md` instructions on demand.
+- Call MCP tools (`mcp__<server>__<tool>`) governed by `permissions.rules: {"mcp:<server>": allow|ask|deny}`.
+- Call `call_subagent(task, mode, role)` with tokens & USD cost automatically billed to the parent run budget.
 
-## 2c. Konsol Interaktif & Slash Commands (`/`)
+## 2c. Interactive Console & Live `/` Dropdown
 
-Jalankan harness dalam mode interaktif REPL:
+Launch the interactive terminal console:
 
 ```bash
 hafs chat orch.yaml
-# atau:
+# or:
 hafs run orch.yaml
 ```
 
-Di dalam konsol:
-- Ketik **`/`** atau tekan **Tab** $\rightarrow$ langsung memunculkan menu semua fitur & perintah.
-- Ketik **`/mode plan`** $\rightarrow$ beralih ke mode read-only (analisis codebase tanpa ubah file).
-- Ketik **`/mode build`** $\rightarrow$ beralih ke mode coding, edit file & sandbox test.
-- Ketik **`/mode orkes`** $\rightarrow$ beralih ke mode orkestrator (delegasi subtugas ke sub-agent).
-- Ketik **`/modes`** $\rightarrow$ daftar lengkap semua mode aktif & kustom.
-- Ketik **`/tools`** $\rightarrow$ daftar tool yang aktif dan diizinkan pada mode saat ini.
-- Ketik **`/skills`** $\rightarrow$ daftar skill terpasang, atau `/skill load <nama>` untuk memuat instruksi.
-- Ketik **`/mcp`** $\rightarrow$ status server MCP dan tool eksternal yang terhubung.
-- Ketik **`/subagent`** $\rightarrow$ batas kedalaman & kuota delegasi sub-agent.
-- Ketik **`/status`** $\rightarrow$ info model, profil, dan token terpakai.
-- Ketik **`/clear`** $\rightarrow$ reset riwayat percakapan.
-- Ketik **`/exit`** $\rightarrow$ selesai.
+Inside the console, simply press **`/`** (no Enter or Tab needed) to immediately open the live feature dropdown:
+- **`/plan`** -> switch to read-only `plan` mode (inspect & plan without modifying files)
+- **`/build`** -> switch to `build` mode (coding, editing & sandbox testing)
+- **`/orkes`** -> switch to `orkes` orchestrator mode (sub-agent delegation)
+- **`/mode <name>`** -> switch to any built-in or custom mode (live sub-menu)
+- **`/modes`** -> list all available modes and active status
+- **`/tools`** -> list tools allowed in the current mode
+- **`/skills`** / **`/skill load <name>`** -> list or load `SKILL.md` instructions into context
+- **`/mcp`** -> inspect connected MCP servers and external tools
+- **`/subagent`** -> inspect sub-agent delegation limits
+- **`/status`** -> view profile, active model, and token usage
+- **`/clear`** -> clear conversation history
+- **`/exit`** -> exit session
 
-## 3. Debug tanpa token: replay
+## 3. Zero-Token Debugging: Offline Replay
 
 ```bash
-hafs replay .hafs/runs/pemeriksa-kode/*-dev.jsonl --spec my-harness.yaml
+hafs replay .hafs/runs/code-inspector/*-dev.jsonl --spec my-harness.yaml
 ```
 
-Memutar ulang respons model yang direkam dengan **0 panggilan LLM**, tetapi tool dan izin dijalankan
-ulang dengan spec **saat ini**. Cara cepat menguji perubahan `permissions`/`tools`: ubah YAML, replay,
-lihat apakah hasilnya berubah.
+Replays recorded model responses with **0 LLM calls**, while re-executing tools and permissions against your **current** YAML spec. Fast way to verify `permissions`/`tools` changes without paying for inference.
 
-## 4. Uji otomatis: eval
+## 4. Automated Testing: Evals
 
-Buat `eval.yaml`:
+Create `eval.yaml`:
 
 ```yaml
 name: smoke
 cases:
-  - id: baca-calc
-    prompt: "Baca src/calc.py dan sebutkan bug-nya."
+  - id: read-calc
+    prompt: "Read src/calc.py and state the bug."
     expect_tools: [read_file]
     expect_contains: ["a-b"]
     max_steps: 4
@@ -170,48 +168,50 @@ cases:
 hafs eval my-harness.yaml eval.yaml --profile dev --max-tokens 768
 ```
 
-Cek yang tersedia: `expect_status`, `expect_tools`, `expect_contains`, `expect_not_contains`,
-`max_steps`, `max_tool_errors`. Hasil JSON di `.hafs/evals/`.
+Supported assertions: `expect_status`, `expect_tools`, `expect_contains`, `expect_not_contains`, `max_steps`, `max_tool_errors`. JSON reports are saved to `.hafs/evals/`.
 
-## 5. Promotion gate (pengaman biaya)
-
-```bash
-hafs promote my-harness.yaml --eval-report .hafs/evals/pemeriksa-kode/<file>.json --usd-per-1k 0.002
-```
-
-`prod` **ditolak** kecuali: trace `dev` terakhir selesai bersih, **spec tidak berubah** sejak itu
-(hash sama), tidak ada tool error, dan (jika diberikan) eval `dev` 100% lulus. Mengubah
-`system_prompt`/`tools`/`permissions`/`limits` membatalkan status lulus, jadi jalankan `dev` lagi.
-Mengubah `models.prod` tidak membatalkannya.
-
-## 6. Jalankan di `prod` (API berbayar, BYOK)
+## 5. Promotion Gate (Cost Safety)
 
 ```bash
-export GEMINI_API_KEY="isi-key-anda"          # nama = bagian setelah secret://
-hafs run my-harness.yaml "Baca src/calc.py dan jelaskan bug-nya" --profile prod --dry-run
+hafs promote my-harness.yaml --eval-report .hafs/evals/code-inspector/<file>.json --usd-per-1k 0.002
 ```
 
-Mulai dengan `--dry-run` (maks 2 langkah) untuk melihat biaya. Provider siap pakai: `gemini`,
-`openai`, `openrouter`; provider lain wajib mengisi `base_url:` (endpoint OpenAI-compatible). Key
-tidak pernah ditulis di YAML (hanya `secret://NAMA`) dan tidak masuk trace.
+`prod` is **blocked** unless the latest `dev` trace completed cleanly, the **spec hash is unchanged**, there were zero tool errors, and (if provided) the `dev` eval passed 100%. Editing `system_prompt`/`tools`/`permissions`/`limits` invalidates promotion; editing `models.prod` does not.
 
-## 7. Mode platform multi-user (opsional)
+## 6. Run in `prod` (Paid API, BYOK)
 
 ```bash
-export HAFS_MASTER_KEY="string-acak-minimal-16-karakter"
-hafs tenant budi                               # cetak token, simpan
-hafs secret set --tenant budi GEMINI_API_KEY --from-env GEMINI_API_KEY
-hafs push my-harness.yaml --tenant budi --public     # versi otomatis v1, v2, ...
-hafs list --public ; hafs fork budi/pemeriksa-kode --tenant sari --as salinan
-hafs serve --port 9000                         # API HTTP multi-tenant
+export GEMINI_API_KEY="your-api-key"          # name = part after secret://
+hafs run my-harness.yaml "Read src/calc.py and explain the bug" --profile prod --dry-run
 ```
 
-## Batasan saat ini (jujur)
+Start with `--dry-run` (max 2 steps) to check cost. Built-in providers: `gemini`, `openai`, `openrouter`; other providers simply specify `base_url:` (OpenAI-compatible endpoint). Keys are never written into YAML or traces.
 
-- `bash` berjalan di sandbox tanpa jaringan (tidak bisa `pip install`/`curl`).
-- Pada server multi-tenant `hafs serve`, MCP berbasis stdio (`command`) dinonaktifkan secara default demi keamanan host (hanya MCP HTTP `url` yang diizinkan kecuali diaktifkan admin).
-- Qwen lokal sekitar 2 token/detik di CPU: satu run bisa 2–5 menit. Untuk `orchestrator` + `call_subagent`, gunakan prompt singkat atau jalankan Qwen di GPU agar lebih cepat.
-- Hasil di Qwen tidak menjamin kualitas di model prod (hanya menangkap bug struktural). Jalankan `eval`
-  di `prod` juga lalu `hafs compare dev.json prod.json`.
-- Antarmuka hanya terminal (sesuai permintaan Anda).
-- Lisensi bobot Qwen belum saya cek, perlu jika dibuka ke publik.
+## 7. Multi-Tenant Platform Mode (Optional)
+
+```bash
+export HAFS_MASTER_KEY="random-string-at-least-16-chars"
+hafs tenant alice                               # prints token; save it
+hafs secret set --tenant alice GEMINI_API_KEY --from-env GEMINI_API_KEY
+hafs push my-harness.yaml --tenant alice --public     # auto-versioned v1, v2, ...
+hafs list --public ; hafs fork alice/code-inspector --tenant bob --as copy
+hafs serve --port 9000                          # multi-tenant HTTP API
+```
+
+## 8. Use HAFS as an MCP Server
+
+Expose HAFS harness-building tools to any MCP-compatible AI agent:
+
+```bash
+hafs mcp-serve --workspace .
+```
+
+See [SKILL.md](SKILL.md) for the MCP configuration snippet and full tool list.
+
+## Current Limitations
+
+- `bash` runs in a network-isolated sandbox (no `pip install` / `curl`).
+- In multi-tenant `hafs serve`, stdio (`command`) MCP servers are disabled by default for host security (HTTP `url` MCP servers are allowed).
+- Local Qwen on CPU runs at ~2 tokens/sec; use short prompts or a GPU for multi-step `orchestrator` + `call_subagent` runs.
+- Passing on local Qwen catches structural bugs, not behavioral quality on prod models — run `hafs eval` on `prod` too and compare with `hafs compare dev.json prod.json`.
+- Terminal-first interface (no web UI by design).

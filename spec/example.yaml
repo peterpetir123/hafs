@@ -1,7 +1,7 @@
 version: 1
 name: my-reviewer
 system_prompt: |
-  Kamu reviewer kode. Baca file yang diminta dan laporkan masalah.
+  You are a code reviewer. Read the requested files and report issues concisely.
 tools: [read_file, grep, list_dir]
 permissions:
   default: ask
