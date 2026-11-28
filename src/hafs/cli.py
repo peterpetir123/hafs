@@ -884,7 +884,7 @@ def _cmd_mcp_serve(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="hafs", description="HAFS - Harness Agent From Scratch CLI")
+    ap = argparse.ArgumentParser(prog="hafs", description="HAFS - Harness Agent Factory & Skill CLI")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_init = sub.add_parser("init", help="Create a new YAML harness template")

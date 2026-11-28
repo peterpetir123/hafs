@@ -1,4 +1,4 @@
-# HAFS Tutorial: Building an Agent Harness from Scratch (Terminal)
+# HAFS Tutorial: Building an Agent Harness (Terminal)
 
 ## 0. One-Time Setup
 

@@ -1,8 +1,8 @@
 ---
 name: hafs-harness-builder
 description: >
-  Build, configure, test, and promote custom AI agent harnesses from scratch using HAFS
-  (Harness Agent From Scratch) along with its built-in tools and MCP Server. Use this skill
+  Build, configure, test, and promote custom AI agent harnesses using HAFS
+  (Harness Agent Factory & Skill) along with its built-in tools and MCP Server. Use this skill
   whenever a user wants to create a declarative YAML agent harness, configure agent modes
   (plan, build, orkes/orchestrator, custom), attach skills/MCP servers/sub-agents, test in a
   Bubblewrap sandbox, replay traces offline, or promote a harness from free local dev to BYOK prod.
@@ -11,8 +11,8 @@ description: >
 # HAFS Harness Builder Skill (Tools + MCP)
 
 This skill equips any AI agent (OpenCode, Claude Code, Antigravity, Hermes, Cursor, etc.) to
-design, scaffold, validate, and test custom **agent harnesses** from scratch using **HAFS
-(Harness Agent From Scratch)**.
+design, scaffold, validate, and test custom **agent harnesses** using **HAFS
+(Harness Agent Factory & Skill)**.
 
 ## 1. Setup & MCP Server Connection
 

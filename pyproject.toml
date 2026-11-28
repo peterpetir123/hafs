@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hafs"
 version = "0.1.0"
-description = "Harness Agent From Scratch — terminal platform for building, testing, and promoting declarative AI agent harnesses"
+description = "Harness Agent Factory & Skill — terminal platform for building, testing, and promoting declarative AI agent harnesses"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"

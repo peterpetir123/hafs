@@ -1,4 +1,4 @@
-# HAFS — Harness Agent From Scratch
+# HAFS — Harness Agent Factory & Skill
 
 A terminal-first platform for designing, testing, evaluating, and running **declarative AI agent harnesses (YAML)** — plus a built-in **Agent Skill (`SKILL.md`) & MCP Server (`hafs mcp-serve`)** so any AI coding agent can build custom harnesses for its users.
 
