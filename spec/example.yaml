@@ -1,0 +1,21 @@
+version: 1
+name: my-reviewer
+system_prompt: |
+  Kamu reviewer kode. Baca file yang diminta dan laporkan masalah.
+tools: [read_file, grep, list_dir]
+permissions:
+  default: ask
+  rules: {read_file: allow, grep: allow, list_dir: allow, bash: deny}
+  paths: [./src]
+context:
+  max_tokens: 6000
+  tool_output_max_chars: 4000
+  compaction: truncate
+models:
+  dev:  {provider: hafs-qwen}
+  prod: {provider: anthropic, id: REPLACE_ME, key_ref: "secret://k1"}
+limits:
+  max_steps: 30
+  max_tokens_per_run: 100000
+  budget_usd_per_run: 2.0
+  budget_usd_per_day: 20.0

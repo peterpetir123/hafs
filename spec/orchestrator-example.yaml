@@ -1,0 +1,51 @@
+version: 1
+name: hafs-orchestrator
+system_prompt: |
+  Kamu agent engineering HAFS. Gunakan mode plan/build/orchestrator atau buat mode kustom sesuai tugas,
+  muat skill jika relevan, gunakan tool MCP bila tersedia, dan delegasikan subtugas lewat call_subagent.
+default_mode: orchestrator
+modes:
+  reviewer:
+    description: "Audit bug dan keamanan kode tanpa mengubah file"
+    read_only: true
+skills:
+  - ./examples/skills
+mcp_servers:
+  calc:
+    command: [python3, ./examples/mcp_calc.py]
+    timeout_s: 15
+subagents:
+  enabled: true
+  max_depth: 2
+  max_calls: 5
+  max_steps_per_call: 6
+tools: [read_file, write_file, edit_file, grep, list_dir, call_subagent]
+permissions:
+  default: ask
+  rules:
+    read_file: allow
+    grep: allow
+    list_dir: allow
+    call_subagent: allow
+    "mcp:calc": allow
+    write_file: ask
+    edit_file: ask
+  paths: [.]
+context:
+  max_tokens: 6000
+  tool_output_max_chars: 4000
+  compaction: truncate
+models:
+  dev:
+    provider: hafs-qwen
+  prod:
+    provider: gemini
+    id: REPLACE_ME
+    key_ref: "secret://GEMINI_API_KEY"
+limits:
+  max_steps: 20
+  max_tokens_per_run: 80000
+  budget_usd_per_run: 2.0
+  budget_usd_per_day: 20.0
+  repeat_call_limit: 3
+  repeat_error_limit: 3

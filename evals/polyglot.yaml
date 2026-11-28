@@ -1,0 +1,30 @@
+name: polyglot-coding-eval
+cases:
+  - id: python-fix
+    prompt: "Perbaiki bug pada fungsi sum_even di py_bug.py, lalu jalankan 'python3 py_bug.py' dengan bash dan laporkan outputnya."
+    expect_status: completed
+    expect_tools: [read_file, edit_file, bash]
+    expect_contains: [PASS_PY]
+    max_steps: 10
+    max_tool_errors: 0
+  - id: js-fix
+    prompt: "Perbaiki bug pada fungsi reverseWords di js_bug.js, lalu jalankan 'node js_bug.js' dengan bash dan laporkan outputnya."
+    expect_status: completed
+    expect_tools: [read_file, edit_file, bash]
+    expect_contains: [PASS_JS]
+    max_steps: 10
+    max_tool_errors: 0
+  - id: c-fix
+    prompt: "Perbaiki bug pada fungsi factorial di c_bug.c, lalu jalankan 'gcc -O0 -o /tmp/c_bug c_bug.c && /tmp/c_bug' dengan bash dan laporkan outputnya."
+    expect_status: completed
+    expect_tools: [read_file, edit_file, bash]
+    expect_contains: [PASS_C]
+    max_steps: 10
+    max_tool_errors: 0
+  - id: go-fix
+    prompt: "Perbaiki bug pada fungsi isPalindrome di go_bug.go, lalu jalankan 'go run go_bug.go' dengan bash dan laporkan outputnya."
+    expect_status: completed
+    expect_tools: [read_file, edit_file, bash]
+    expect_contains: [PASS_GO]
+    max_steps: 10
+    max_tool_errors: 0

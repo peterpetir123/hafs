@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HAFS Harness Spec v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "name", "system_prompt", "models", "limits"],
+  "properties": {
+    "version": {"const": 1},
+    "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
+    "system_prompt": {"type": "string", "minLength": 1},
+    "tools": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z_][a-z0-9_]*(:[a-z0-9_-]+)?$"}
+    },
+    "default_mode": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+    "modes": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/mode"}
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {"type": "string", "minLength": 1},
+          {"$ref": "#/$defs/skill"}
+        ]
+      }
+    },
+    "mcp_servers": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+      "additionalProperties": {"$ref": "#/$defs/mcp_server"}
+    },
+    "subagents": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean", "default": true},
+        "max_depth": {"type": "integer", "minimum": 1, "maximum": 5, "default": 2},
+        "max_calls": {"type": "integer", "minimum": 1, "maximum": 50, "default": 5},
+        "max_steps_per_call": {"type": "integer", "minimum": 1, "maximum": 50, "default": 8}
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default": {"enum": ["allow", "ask", "deny"]},
+        "rules": {
+          "type": "object",
+          "additionalProperties": {"enum": ["allow", "ask", "deny"]}
+        },
+        "paths": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_tokens": {"type": "integer", "minimum": 512},
+        "tool_output_max_chars": {"type": "integer", "minimum": 100},
+        "compaction": {"enum": ["none", "truncate", "summarize"]}
+      }
+    },
+    "models": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dev", "prod"],
+      "properties": {
+        "dev": {"$ref": "#/$defs/model"},
+        "prod": {"$ref": "#/$defs/model"}
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_steps", "max_tokens_per_run"],
+      "properties": {
+        "max_steps": {"type": "integer", "minimum": 1, "maximum": 200},
+        "max_tokens_per_run": {"type": "integer", "minimum": 1},
+        "budget_usd_per_run": {"type": "number", "exclusiveMinimum": 0},
+        "budget_usd_per_day": {"type": "number", "exclusiveMinimum": 0},
+        "repeat_call_limit": {"type": "integer", "minimum": 2, "default": 3},
+        "repeat_error_limit": {"type": "integer", "minimum": 2, "default": 3}
+      }
+    }
+  },
+  "$defs": {
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider"],
+      "properties": {
+        "provider": {"type": "string"},
+        "id": {"type": "string"},
+        "base_url": {"type": "string", "pattern": "^https?://.+"},
+        "key_ref": {"type": "string", "pattern": "^secret://[A-Za-z0-9_-]+$"}
+      }
+    },
+    "mode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description"],
+      "properties": {
+        "description": {"type": "string", "minLength": 1},
+        "system_prompt": {"type": "string"},
+        "read_only": {"type": "boolean", "default": false},
+        "tools": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "skill": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$"},
+        "description": {"type": "string", "minLength": 1},
+        "instructions": {"type": "string", "minLength": 1},
+        "path": {"type": "string", "minLength": 1},
+        "always_on": {"type": "boolean", "default": false}
+      },
+      "anyOf": [
+        {"required": ["path"]},
+        {"required": ["name", "description", "instructions"]}
+      ]
+    },
+    "mcp_server": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "url": {"type": "string", "pattern": "^https?://.+"},
+        "env": {
+          "type": "object",
+          "additionalProperties": {"type": "string"}
+        },
+        "timeout_s": {"type": "number", "exclusiveMinimum": 0, "default": 30}
+      },
+      "oneOf": [
+        {"required": ["command"]},
+        {"required": ["url"]}
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "$comment": "prod (model berbayar) wajib punya budget cap keras; key hanya lewat key_ref, tidak pernah inline.",
+      "if": {
+        "properties": {"models": {"properties": {"prod": {"properties": {"provider": {"not": {"const": "hafs-qwen"}}}}}}}
+      },
+      "then": {
+        "properties": {"limits": {"required": ["budget_usd_per_run", "budget_usd_per_day"]}}
+      }
+    }
+  ]
+}

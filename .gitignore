@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+.pytest_cache/
+
+# HAFS local runtime data (traces, evals, SQLite DB, vault master key)
+.hafs/
+
+# Environment / secrets
+.env
+.env.*
+*.key
